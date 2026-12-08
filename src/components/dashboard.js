@@ -1,0 +1,83 @@
+// Komponen dashboard fisioterapis: topbar, badge status, grafik garis, toast.
+import { esc, fmtTgl } from '../lib/util.js';
+import { STATUS_INFO } from '../logic/rules.js';
+import { FISIOTERAPIS } from '../data/dummy.js';
+
+export const ikon = (nama, cls = '') => `<span class="material-symbols-outlined ${cls}" aria-hidden="true">${nama}</span>`;
+
+export function topbar() {
+  return `<header class="fixed top-0 inset-x-0 z-30 bg-white border-b border-outline-variant">
+    <div class="h-16 px-8 max-w-[1440px] mx-auto flex items-center justify-between">
+      <a href="#/" class="text-d-headline-sm text-primary-container tracking-tight hover:opacity-80">GerakPulih</a>
+      <div class="flex items-center gap-3"><span class="text-d-body-md text-on-surface-variant">${esc(FISIOTERAPIS.nama)} · ${esc(FISIOTERAPIS.peran)}</span>
+        <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">${ikon('person', 'text-on-primary text-[18px]')}</div></div>
+    </div></header>`;
+}
+
+export const WARNA = {
+  red: { bg: 'bg-st-red-bg', fg: 'text-st-red', dot: 'bg-st-red', line: 'border-st-red-line' },
+  amber: { bg: 'bg-st-amber-bg', fg: 'text-st-amber', dot: 'bg-st-amber', line: 'border-st-amber-line' },
+  blue: { bg: 'bg-st-blue-bg', fg: 'text-st-blue', dot: 'bg-st-blue', line: 'border-st-blue-line' },
+  green: { bg: 'bg-st-green-bg', fg: 'text-st-green', dot: 'bg-st-green', line: 'border-st-green-line' },
+};
+
+export function badgeStatus(status) {
+  const info = STATUS_INFO[status], w = WARNA[info.warna];
+  return `<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full whitespace-nowrap ${w.bg} ${w.fg} text-d-label-md font-medium">
+    <span class="w-2 h-2 rounded-full ${w.dot}"></span>${esc(info.label)}</span>`;
+}
+
+/** Badge skala nyeri: 0-3 hijau, 4-6 amber, 7-10 merah. */
+export function badgeNyeri(skala) {
+  const w = skala >= 7 ? WARNA.red : skala >= 4 ? WARNA.amber : WARNA.green;
+  return `<span class="px-3 py-1 rounded-full ${w.bg} ${w.fg} font-semibold text-sm whitespace-nowrap">${skala} / 10</span>`;
+}
+
+/** Grafik garis sudut maksimal per sesi, dengan garis target putus-putus. */
+export function grafikSudut(data, target) {
+  const W = 760, H = 330, L = 64, R = 30, T = 30, B = 46;
+  const nilai = data.map((d) => d.sudutMaks);
+  const lo = Math.floor((Math.min(...nilai, target) - 8) / 20) * 20;
+  const hi = Math.ceil((Math.max(...nilai, target) + 8) / 20) * 20;
+  const x = (i) => L + (data.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (data.length - 1));
+  const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
+
+  let grid = '';
+  for (let v = lo; v <= hi; v += 20) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="${L - 12}" y="${y(v) + 5}" text-anchor="end" font-size="15" fill="#6e7977">${v}°</text>`;
+  }
+  const idxLabel = [...new Set([0, Math.floor((data.length - 1) / 2), data.length - 1])];
+  const xLabel = idxLabel.map((i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#6e7977">${fmtTgl(data[i].tanggal)}</text>`).join('');
+  const garis = data.map((d, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(d.sudutMaks).toFixed(1)}`).join(' ');
+  const titik = data.map((d, i) => {
+    const akhir = i === data.length - 1;
+    return `<circle cx="${x(i).toFixed(1)}" cy="${y(d.sudutMaks).toFixed(1)}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}°</title></circle>`;
+  }).join('');
+  const last = data.at(-1), lx = x(data.length - 1), ly = y(last.sudutMaks);
+  const ty = y(target);
+  return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="Grafik sudut lutut maksimal ${data.length} sesi, dari ${data[0].sudutMaks} ke ${last.sudutMaks} derajat, target ${target} derajat">
+    ${grid}
+    <line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="#005c55" stroke-width="2" stroke-dasharray="7 6"/>
+    <rect x="${L + 14}" y="${ty - 25}" width="96" height="24" rx="5" fill="#e7f5ec"/><text x="${L + 62}" y="${ty - 8}" text-anchor="middle" font-size="15" font-weight="600" fill="#005c55">Target ${target}°</text>
+    <path d="${garis}" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    ${titik}
+    <rect x="${lx - 27}" y="${ly - 44}" width="54" height="28" rx="6" fill="#0f766e"/><text x="${lx}" y="${ly - 24}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${last.sudutMaks}°</text>
+    ${xLabel}
+  </svg>`;
+}
+
+let toastTimer = 0;
+export function toast(teks) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.setAttribute('role', 'status');
+    el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-on-surface text-white text-d-body-lg shadow-xl transition-opacity';
+    document.body.appendChild(el);
+  }
+  el.textContent = teks;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}

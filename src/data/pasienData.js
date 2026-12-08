@@ -1,0 +1,185 @@
+// ============================================================
+// DATA TURUNAN: gabungan data dummy (dummy.js) + hasil demo (store).
+// Pak Hendra pakai data tetap dari desain; pasien lain digenerate (deterministik).
+// Kalau nanti ada backend, cukup ganti isi fungsi-fungsi di file ini.
+// ============================================================
+import {
+  PASIEN, PASIEN_APP_ID, PROGRAM_AWAL, LATIHAN,
+  RIWAYAT_SUDUT_HENDRA, KEPATUHAN_HENDRA, NYERI_HENDRA,
+} from './dummy.js';
+import { getState, update, hariIni } from '../lib/store.js';
+import { tambahHari, isoTgl, fmtJam, clamp } from '../lib/util.js';
+import { hitungStatus } from '../logic/rules.js';
+
+// ---------- angka acak yang selalu sama per pasien ----------
+function acak(seedText) {
+  let h = 1779033703;
+  for (const c of seedText) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = (h << 13) | (h >>> 19);
+  return () => {
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- program ----------
+function programDefault(p) {
+  return [
+    { latihan: 'heel_slide', set: 3, repetisi: 10, target: p.target },
+    { latihan: 'slr', set: 3, repetisi: 10, target: 0 },
+    { latihan: 'sit_to_stand', set: 2, repetisi: 8, target: 90 },
+  ];
+}
+
+export const getPasienDasar = (id) => PASIEN.find((p) => p.id === id);
+
+export function getProgram(id) {
+  const s = getState();
+  return s.program[id] ?? PROGRAM_AWAL[id] ?? programDefault(getPasienDasar(id));
+}
+
+export function getProgramSebelumnya(id) { return getState().programSebelumnya[id] ?? null; }
+
+/** Bandingkan dua program -> daftar perubahan {latihan, field, dari, ke}. */
+export function bandingkanProgram(lama, baru) {
+  const out = [];
+  for (const b of baru) {
+    const l = lama.find((x) => x.latihan === b.latihan);
+    if (!l) continue;
+    for (const field of ['set', 'repetisi', 'target']) {
+      if (l[field] !== b[field]) out.push({ latihan: b.latihan, field, dari: l[field], ke: b[field] });
+    }
+  }
+  return out;
+}
+
+/** Simpan program dari dashboard. Pasien di app dapat banner "Program baru". */
+export function simpanProgram(id, programBaru) {
+  const lama = getProgram(id);
+  const perubahan = bandingkanProgram(lama, programBaru);
+  const waktu = new Date().toISOString();
+  update((s) => {
+    s.programSebelumnya[id] = lama;
+    s.program[id] = programBaru;
+    if (perubahan.length) s.programBaru[id] = { waktu, tanggal: hariIni(), perubahan, dilihat: false };
+  });
+  return { perubahan, waktu };
+}
+
+export function tandaiBannerDilihat(id) {
+  update((s) => { if (s.programBaru[id]) s.programBaru[id].dilihat = true; });
+}
+
+/** Teks perubahan untuk banner app pasien, misal "Target heel slide naik dari 90° ke 100°." */
+export function teksPerubahan(perubahan) {
+  return perubahan.map((c) => {
+    const nama = LATIHAN[c.latihan].nama.toLowerCase();
+    const arah = c.ke > c.dari ? 'naik' : 'turun';
+    if (c.field === 'target') return `Target ${nama} ${arah} dari ${c.dari}° ke ${c.ke}°.`;
+    if (c.field === 'set') return `Set ${nama} ${arah} dari ${c.dari} ke ${c.ke}.`;
+    return `Repetisi ${nama} ${arah} dari ${c.dari} ke ${c.ke}.`;
+  }).join(' ');
+}
+
+// ---------- sesi & nyeri dari app pasien ----------
+export function simpanSesi(sesi) {
+  const rec = { id: `s${Date.now()}`, pasien: PASIEN_APP_ID, tanggal: hariIni(), ...sesi };
+  update((s) => { s.sesi.push(rec); });
+  return rec;
+}
+
+export function simpanNyeri(laporan) {
+  const rec = { id: `n${Date.now()}`, pasien: PASIEN_APP_ID, tanggal: hariIni(), waktu: fmtJam(), ...laporan };
+  update((s) => { s.nyeri.push(rec); });
+  return rec;
+}
+
+const sesiPasien = (id) => getState().sesi.filter((x) => x.pasien === id);
+
+// ---------- riwayat sudut maksimal ----------
+function riwayatGenerate(p) {
+  const r = acak(p.id);
+  const hari = getKepatuhan(p.id).filter((k) => k.sesi > 0).map((k) => k.tanggal);
+  const n = hari.length;
+  const puncak = p.sudutTrend === 'turun' ? p.sudutMaks + 8 : p.sudutMaks;
+  return hari.map((tanggal, i) => {
+    let v;
+    if (i === n - 1) v = p.sudutMaks;
+    else v = puncak - 26 + (26 * i) / Math.max(1, n - 2) + (r() - 0.5) * 3;
+    return { tanggal, sudutMaks: Math.round(v) };
+  });
+}
+
+/** Sudut lutut maksimal per hari (urut lama -> baru). Sesi hari ini ikut masuk. */
+export function getRiwayatSudut(id) {
+  if (id !== PASIEN_APP_ID) return riwayatGenerate(getPasienDasar(id));
+  const list = RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x }));
+  for (const s of sesiPasien(id)) {
+    if (typeof s.sudutMaks !== 'number') continue;
+    const ada = list.find((x) => x.tanggal === s.tanggal);
+    if (ada) ada.sudutMaks = Math.max(ada.sudutMaks, s.sudutMaks);
+    else list.push({ tanggal: s.tanggal, sudutMaks: s.sudutMaks });
+  }
+  return list.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
+}
+
+// ---------- kepatuhan (jumlah sesi per hari) ----------
+function kepatuhanGenerate(p) {
+  const r = acak(`${p.id}-k`);
+  const akhir = tambahHari(hariIni(), -1);
+  const hari = Array.from({ length: 14 }, (_, i) => tambahHari(akhir, i - 13));
+  const pilih = (minggu, jumlah) => {
+    const kandidat = minggu.filter((t) => t <= p.latihanTerakhir);
+    const urut = [p.latihanTerakhir, ...kandidat.filter((t) => t !== p.latihanTerakhir).sort(() => r() - 0.5)];
+    return new Set(urut.filter((t) => minggu.includes(t)).slice(0, jumlah));
+  };
+  const lama = pilih(hari.slice(0, 7), clamp(p.kepatuhanMinggu + 1, 0, 7));
+  const baru = pilih(hari.slice(7), p.kepatuhanMinggu);
+  return hari.map((tanggal) => ({ tanggal, sesi: lama.has(tanggal) || baru.has(tanggal) ? 1 : 0 }));
+}
+
+/** 14 hari terakhir: {tanggal, sesi}. Kalau hari ini sudah latihan, jendelanya geser ke hari ini. */
+export function getKepatuhan(id) {
+  if (id !== PASIEN_APP_ID) return kepatuhanGenerate(getPasienDasar(id));
+  const mulai = RIWAYAT_SUDUT_HENDRA[0].tanggal;
+  const list = KEPATUHAN_HENDRA.map((ok, i) => ({ tanggal: tambahHari(mulai, i), sesi: ok ? 1 : 0 }));
+  const hariIniSesi = sesiPasien(id).filter((s) => s.tanggal === hariIni()).length;
+  if (hariIniSesi) list.push({ tanggal: hariIni(), sesi: hariIniSesi });
+  return list.slice(-14);
+}
+
+// ---------- laporan nyeri (terbaru dulu) ----------
+export function getNyeriList(id) {
+  if (id !== PASIEN_APP_ID) {
+    const p = getPasienDasar(id);
+    const hari = getKepatuhan(id).filter((k) => k.sesi).map((k) => k.tanggal).reverse();
+    const skala = [p.nyeriTerakhir, p.nyeriSebelumnya ?? Math.max(0, p.nyeriTerakhir - 1), Math.max(0, p.nyeriTerakhir - 1)];
+    const latihan = ['heel_slide', 'sit_to_stand', 'heel_slide'];
+    return hari.slice(0, 3).map((tanggal, i) => ({ tanggal, latihan: latihan[i], skala: skala[i] }));
+  }
+  const dariApp = getState().nyeri.filter((n) => n.pasien === id).slice().reverse();
+  return [...dariApp, ...NYERI_HENDRA];
+}
+
+// ---------- daftar pasien untuk dashboard ----------
+function lengkapi(p) {
+  const out = { ...p };
+  if (p.id === PASIEN_APP_ID) {
+    const riw = getRiwayatSudut(p.id);
+    const last = riw.at(-1), prev = riw.at(-2);
+    const nyeri = getNyeriList(p.id);
+    out.latihanTerakhir = last.tanggal;
+    out.sudutMaks = last.sudutMaks;
+    out.sudutTrend = prev && last.sudutMaks < prev.sudutMaks ? 'turun' : 'naik';
+    out.nyeriTerakhir = nyeri[0]?.skala ?? p.nyeriTerakhir;
+    out.nyeriSebelumnya = nyeri[1]?.skala;
+    out.kepatuhanMinggu = getKepatuhan(p.id).slice(-7).filter((k) => k.sesi > 0).length;
+  }
+  const heel = getProgram(p.id).find((x) => x.latihan === 'heel_slide');
+  if (heel) out.target = heel.target;
+  return { ...out, ...hitungStatus(out, hariIni()) };
+}
+
+export const getPasien = (id) => { const p = getPasienDasar(id); return p ? lengkapi(p) : null; };
+export const getPasienList = () => PASIEN.map(lengkapi);
+
+export { isoTgl };

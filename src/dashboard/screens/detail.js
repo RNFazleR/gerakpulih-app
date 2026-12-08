@@ -1,0 +1,93 @@
+// Detail Pasien (T20, T21): saran sistem, tren sudut 14 hari, kalender kepatuhan, log nyeri.
+import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, toast } from '../../components/dashboard.js';
+import { esc, fmtTgl } from '../../lib/util.js';
+import { saranSistem } from '../../logic/rules.js';
+import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList } from '../../data/pasienData.js';
+import { LATIHAN } from '../../data/dummy.js';
+import { subscribe } from '../../lib/store.js';
+
+const SESI_IKON = {
+  0: { ikon: 'close', cls: 'bg-surface-container-low text-outline', label: 'terlewat' },
+  1: { ikon: 'check', cls: 'bg-primary-container text-on-primary', label: '1 sesi' },
+  2: { ikon: 'done_all', cls: 'bg-primary text-on-primary', label: '2 sesi' },
+};
+
+export function detail(el, { id }) {
+  function render() {
+    const p = getPasien(id);
+    if (!p) { location.replace('#/'); return; }
+    const riwayat = getRiwayatSudut(id).slice(-14);
+    const kepatuhan = getKepatuhan(id);
+    const nyeri = getNyeriList(id).slice(0, 5);
+    const hariLatihan = kepatuhan.filter((k) => k.sesi > 0).length;
+
+    const minggu = [kepatuhan.slice(0, 7), kepatuhan.slice(7, 14)].filter((m) => m.length);
+    const kalender = minggu.map((m) => `<div class="flex items-center gap-2">
+      <span class="text-d-caption text-secondary w-24 shrink-0">${fmtTgl(m[0].tanggal)}–${fmtTgl(m.at(-1).tanggal)}</span>
+      <div class="flex items-center gap-2 flex-1 justify-between">${m.map((k) => {
+        const s = SESI_IKON[Math.min(2, k.sesi)];
+        return `<div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.cls}" title="${fmtTgl(k.tanggal)}: ${s.label}" aria-label="${fmtTgl(k.tanggal)}: ${s.label}">${ikon(s.ikon, 'text-[18px]')}</div>`;
+      }).join('')}</div></div>`).join('');
+
+    const logNyeri = nyeri.map((n, i) => `<div class="h-14 flex items-center justify-between px-2 ${i < nyeri.length - 1 ? 'border-b border-surface-container-high' : ''}">
+      <div class="flex items-center gap-2"><span class="text-d-body-md text-on-surface font-medium">${fmtTgl(n.tanggal)}${n.waktu ? ` · ${esc(n.waktu)}` : ''}</span>
+        <span class="text-outline text-xs">·</span><span class="text-d-body-md text-on-surface-variant">${n.latihan ? esc(LATIHAN[n.latihan].nama) : 'Di luar sesi'}</span></div>
+      ${badgeNyeri(n.skala)}</div>`).join('') || '<p class="text-d-body-md text-on-surface-variant py-4">Belum ada laporan nyeri.</p>';
+
+    const kenaikan = riwayat.at(-1).sudutMaks - riwayat[0].sudutMaks;
+
+    el.innerHTML = `${topbar()}
+      <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <a href="#/" class="inline-flex items-center text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}Semua pasien</a>
+            <div class="flex flex-wrap items-center gap-3 mt-1"><h1 class="text-d-headline-lg text-on-surface">${esc(p.nama)}</h1>${badgeStatus(p.status)}</div>
+            <p class="text-d-body-lg text-on-surface-variant">${esc(p.diagnosis || `Pasca ${p.operasi} ${p.sisi}`)} · minggu ${p.minggu} · ${p.usia} tahun</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button type="button" data-act="hubungi" class="h-[52px] px-5 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-[#1E293B] text-d-label-lg font-medium inline-flex items-center gap-2">${ikon('call', 'text-[20px]')}Hubungi</button>
+            <a href="#/pasien/${esc(id)}/program" class="h-[52px] px-5 rounded-[10px] bg-primary-container hover:bg-primary text-white text-d-label-lg font-semibold inline-flex items-center gap-2">${ikon('tune', 'text-[20px]')}Atur program</a>
+          </div>
+        </div>
+        <section class="bg-st-blue-bg rounded-xl px-6 py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+          <div class="flex items-start gap-3 flex-1">${ikon('auto_awesome', 'text-st-blue text-[22px] mt-0.5')}
+            <p class="text-d-body-lg text-on-surface"><span class="text-st-blue font-semibold">Saran sistem</span> · ${esc(saranSistem(p, riwayat, kepatuhan))}</p></div>
+          <span class="text-d-body-md text-on-surface-variant shrink-0">Keputusan tetap di tangan fisioterapis</span>
+        </section>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section class="lg:col-span-7 bg-white rounded-xl p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between"><h2 class="text-d-headline-sm text-on-surface">Sudut lutut maksimal per sesi</h2>
+              <span class="text-d-caption text-on-surface-variant">${riwayat.length} sesi terakhir</span></div>
+            ${grafikSudut(riwayat, p.target)}
+            <div class="flex flex-wrap items-center justify-between gap-2 text-d-caption text-on-surface-variant">
+              <span>* Diukur sensor gerak tiap sesi mandiri di rumah.</span>
+              <span class="font-medium text-primary-container">Kenaikan total: ${kenaikan >= 0 ? '+' : ''}${kenaikan}°</span></div>
+          </section>
+          <div class="lg:col-span-5 flex flex-col gap-6">
+            <section class="bg-white rounded-xl p-6">
+              <h2 class="text-d-headline-sm text-on-surface mb-4">Kepatuhan ${kepatuhan.length} hari</h2>
+              <div class="flex flex-col gap-4">${kalender}</div>
+              <div class="mt-4 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+                <span class="text-d-title-md text-on-surface">${hariLatihan} dari ${kepatuhan.length} hari latihan</span>
+                <div class="flex items-center gap-4 text-d-caption text-secondary">
+                  <span class="inline-flex items-center gap-1">${ikon('check', 'text-[16px] text-primary-container')}1 sesi</span>
+                  <span class="inline-flex items-center gap-1">${ikon('done_all', 'text-[16px] text-primary')}2 sesi</span>
+                  <span class="inline-flex items-center gap-1">${ikon('close', 'text-[16px] text-outline')}Terlewat</span></div>
+              </div>
+            </section>
+            <section class="bg-white rounded-xl p-6">
+              <h2 class="text-d-headline-sm text-on-surface mb-2">Laporan nyeri (skala 0–10)</h2>
+              <div class="flex flex-col">${logNyeri}</div>
+            </section>
+          </div>
+        </div>
+      </div></main>`;
+  }
+
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="hubungi"]')) toast(`Demo: panggilan ke ${getPasien(id).nama} belum tersambung ke telepon.`);
+  });
+
+  render();
+  return subscribe(render);
+}
