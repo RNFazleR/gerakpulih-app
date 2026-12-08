@@ -101,7 +101,7 @@ await sensor.pakai('mock');
 let el = div(); const offB = beranda(el);
 cek('Beranda: sapaan', el.textContent.includes('Halo, Pak Hendra'));
 cek('Beranda: banner program baru', el.textContent.includes('Target heel slide naik dari 90° ke 100°'));
-cek('Beranda: target 100° di daftar', el.textContent.includes('3 × 10 · target 100°'));
+cek('Beranda: target 100° di daftar', el.textContent.includes('3 × 10') && el.textContent.includes('target 100°'));
 offB?.();
 
 el = div(); const offP = pasang(el);

@@ -22,9 +22,12 @@ export function pasangDemoPanel() {
     const mock = sensor.kind === 'mock';
     // Ada nav bawah: tombol bulat di atas nav. Tanpa nav (tombol besar di bawah): tab sempit di tepi kiri layar.
     const adaNav = /^#\/(beranda|riwayat)?$/.test(location.hash || '#/');
-    const posisi = adaNav ? 'left-2 bottom-[84px] w-11 h-11 rounded-full' : 'left-0 top-[40%] w-7 h-12 rounded-r-full pr-0.5';
-    const tombolBuka = `<button type="button" data-act="toggle" aria-expanded="${buka}" aria-controls="panel-demo" aria-label="Panel demo" title="Panel demo"
-      class="fixed ${posisi} z-40 bg-on-surface/70 text-white shadow-lg flex items-center justify-center">${ikon('tune', adaNav ? 'text-[22px]' : 'text-[18px]')}</button>`;
+    const tombolBuka = adaNav
+      ? `<button type="button" data-act="toggle" aria-expanded="${buka}" aria-controls="panel-demo" aria-label="Panel demo" title="Panel demo"
+      class="fixed left-2 bottom-[84px] w-11 h-11 rounded-full z-40 bg-on-surface/70 text-white shadow-lg flex items-center justify-center">${ikon('tune', 'text-[22px]')}</button>`
+      : `<button type="button" data-act="toggle" aria-expanded="${buka}" aria-controls="panel-demo" aria-label="Panel demo" title="Panel demo"
+      class="fixed left-0 top-[40%] w-11 h-12 z-40 flex items-center"><span class="w-7 h-12 rounded-r-full pr-0.5 bg-on-surface/70 text-white shadow-lg flex items-center justify-center">${ikon('tune', 'text-[18px]')}</span></button>`;
+    document.getElementById('app').inert = buka;
     if (!buka) { host.innerHTML = tombolBuka; return; }
 
     const sumber = Object.entries(SUMBER).map(([k, v]) => chip(sensor.kind === k, `data-sumber="${k}"`, esc(v.label))).join('');
@@ -36,7 +39,7 @@ export function pasangDemoPanel() {
 
     host.innerHTML = `${tombolBuka}
       <div class="fixed inset-0 z-40 bg-black/30" data-act="toggle"></div>
-      <section id="panel-demo" role="dialog" aria-label="Panel demo" class="fixed inset-x-0 bottom-0 z-50 max-w-[600px] mx-auto bg-white rounded-t-2xl shadow-2xl p-5 pb-8 flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
+      <section id="panel-demo" role="dialog" aria-modal="true" aria-label="Panel demo" class="fixed inset-x-0 bottom-0 z-50 max-w-[600px] mx-auto bg-white rounded-t-2xl shadow-2xl p-5 pb-8 flex flex-col gap-4 max-h-[85vh] overflow-y-auto">
         <div class="flex items-center justify-between"><h2 class="text-headline-md">Panel demo</h2>
           <button type="button" data-act="toggle" class="min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label="Tutup panel">${ikon('close')}</button></div>
         <div class="flex flex-col gap-2"><span class="text-[13px] font-semibold uppercase tracking-wide text-muted">Sumber sensor</span>
@@ -60,9 +63,19 @@ export function pasangDemoPanel() {
       </section>`;
   }
 
+  const kunciFokus = (b) => ['act', 'sumber', 'skenario'].filter((k) => b.dataset[k]).map((k) => `[data-${k}="${b.dataset[k]}"]`).join('');
+  // Setelah render ulang: panel baru dibuka -> tombol Tutup; ditutup -> tombol Panel demo; selain itu tombol yang sama.
+  function pulihkanFokus(tadiBuka, kunci) {
+    const el = !buka ? host.querySelector('[aria-controls="panel-demo"]')
+      : !tadiBuka ? host.querySelector('[aria-label="Tutup panel"]')
+        : host.querySelector(`#panel-demo ${kunci}`) || host.querySelector('[aria-label="Tutup panel"]');
+    el?.focus();
+  }
+
   host.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act],[data-sumber],[data-skenario]');
     if (!b) return;
+    const tadiBuka = buka, kunci = kunciFokus(b);
     galat = '';
     try {
       if (b.dataset.sumber) await sensor.pakai(b.dataset.sumber);
@@ -83,6 +96,19 @@ export function pasangDemoPanel() {
       galat = err?.name === 'NotFoundError' ? 'Tidak ada perangkat yang dipilih.' : (err?.message || String(err));
     }
     render();
+    if (tadiBuka || buka) pulihkanFokus(tadiBuka, kunci);
+  });
+
+  // Esc menutup panel; Tab berputar di dalam panel.
+  document.addEventListener('keydown', (e) => {
+    if (!buka) return;
+    if (e.key === 'Escape') { buka = false; render(); pulihkanFokus(true, ''); return; }
+    if (e.key !== 'Tab') return;
+    const fokus = [...host.querySelectorAll('#panel-demo :is(button, a, input):not([disabled])')];
+    const awal = fokus[0], akhir = fokus.at(-1);
+    if (!host.querySelector('#panel-demo').contains(document.activeElement)) { e.preventDefault(); awal.focus(); }
+    else if (e.shiftKey && document.activeElement === awal) { e.preventDefault(); akhir.focus(); }
+    else if (!e.shiftKey && document.activeElement === akhir) { e.preventDefault(); awal.focus(); }
   });
 
   host.addEventListener('input', (e) => {

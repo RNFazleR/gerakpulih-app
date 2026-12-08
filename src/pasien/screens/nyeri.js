@@ -20,7 +20,7 @@ export function nyeri(el) {
     const cls = pilih
       ? (tinggi ? 'bg-st-red border-st-red text-white' : 'bg-primary-container border-primary-container text-white')
       : 'bg-white border-[#8A94A0] text-on-surface active:bg-slate-100';
-    return `<button type="button" data-skala="${n}" aria-pressed="${pilih}" aria-label="Skala ${n}${pilih ? ' terpilih' : ''}"
+    return `<button type="button" data-skala="${n}" aria-pressed="${pilih}" aria-label="Skala ${n}"
       class="h-14 rounded-xl border-[1.5px] text-[22px] font-bold flex items-center justify-center transition-colors ${cls}">${n}</button>`;
   }
 

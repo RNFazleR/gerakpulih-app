@@ -27,7 +27,7 @@ export function beranda(el) {
     const baris = program.map((p, i) => {
       const l = LATIHAN[p.latihan];
       // Sesuai desain: target sudut cuma ditampilkan untuk heel slide (satu-satunya yang dihitung otomatis).
-      const target = p.latihan === 'heel_slide' ? ` · target ${p.target}°` : '';
+      const target = p.latihan === 'heel_slide' ? `<span class="text-label-md text-muted whitespace-nowrap">target ${p.target}°</span>` : '';
       const sudah = p.latihan === 'heel_slide' && sesiHariIni.length
         ? `<span class="flex items-center gap-1 text-st-green text-label-md mt-0.5">${ikon('task_alt', 'text-[18px]')}Selesai hari ini</span>` : '';
       return `<div class="flex items-center justify-between py-4 ${i < program.length - 1 ? 'border-b border-[#E5E7EB]' : ''}">
@@ -35,7 +35,7 @@ export function beranda(el) {
           <div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container shrink-0">${ikon(l.icon, 'text-[22px]')}</div>
           <div class="flex flex-col min-w-0"><span class="text-body-lg-bold text-on-surface truncate">${esc(l.nama)}</span>
             <span class="text-body-lg text-muted">${esc(l.fokus)}</span>${sudah}</div></div>
-        <div class="text-right shrink-0 pl-2"><span class="text-label-md text-muted whitespace-nowrap">${p.set} × ${p.repetisi}${target}</span></div></div>`;
+        <div class="flex flex-col items-end shrink-0 pl-2"><span class="text-label-md text-muted whitespace-nowrap">${p.set} × ${p.repetisi}</span>${target}</div></div>`;
     }).join('');
 
     el.innerHTML = `${headerTab('Beranda')}
