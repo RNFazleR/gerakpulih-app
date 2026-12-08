@@ -14,7 +14,7 @@ export const SKENARIO = [
 
 const ease = (x) => 0.5 - Math.cos(Math.PI * x) / 2;
 
-export function createMockSensor({ hz = 20 } = {}) {
+export function createMockSensor() {
   const em = createEmitter();
   let timer = null, t0 = 0, skenario = 'normal', target = 90, manual = 0;
 
@@ -36,14 +36,11 @@ export function createMockSensor({ hz = 20 } = {}) {
   }
 
   return {
-    kind: 'mock',
-    label: 'Simulasi',
-    supported: true,
     ...em,
     async connect() {
       clearInterval(timer);
       t0 = Date.now();
-      timer = setInterval(tick, 1000 / hz);
+      timer = setInterval(tick, 1000 / 20);
       em.setStatus({ connected: true, battery: 80, message: 'Tersambung (simulasi)' });
     },
     disconnect() {

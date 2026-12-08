@@ -6,7 +6,7 @@
 // Data notifikasi dibaca sebagai teks dan diparse oleh parseLine() (lihat protocol.js).
 // ============================================================
 import { createEmitter } from './base.js';
-import { parseLine, makeSample } from './protocol.js';
+import { parseLine } from './protocol.js';
 
 export const BLE_CONFIG = {
   namePrefix: 'GerakPulih',
@@ -15,7 +15,7 @@ export const BLE_CONFIG = {
   writeUuid: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',    // app -> ESP32 (RX): 'c', 'r', 't=100'
 };
 
-export function createBleSensor(cfg = BLE_CONFIG) {
+export function createBleSensor() {
   const em = createEmitter();
   let device, notifyChar, writeChar, waitCal = null;
   const dec = new TextDecoder();
@@ -34,15 +34,15 @@ export function createBleSensor(cfg = BLE_CONFIG) {
       if (!d) continue;
       if (d.bat !== undefined) em.setStatus({ battery: d.bat });
       if (d.ev === 'kal-ok' && waitCal) { waitCal(); waitCal = null; }
-      if (d.lutut !== undefined || d.ev) em.emitSample(makeSample(d));
+      if (d.lutut !== undefined || d.ev) em.emitSample({ t: Date.now(), ...d });
     }
   }
 
   async function sambungGatt() {
     const server = await device.gatt.connect();
-    const service = await server.getPrimaryService(cfg.serviceUuid);
-    notifyChar = await service.getCharacteristic(cfg.notifyUuid);
-    writeChar = await service.getCharacteristic(cfg.writeUuid).catch(() => null);
+    const service = await server.getPrimaryService(BLE_CONFIG.serviceUuid);
+    notifyChar = await service.getCharacteristic(BLE_CONFIG.notifyUuid);
+    writeChar = await service.getCharacteristic(BLE_CONFIG.writeUuid).catch(() => null);
     await notifyChar.startNotifications();
     notifyChar.removeEventListener('characteristicvaluechanged', onNotify);
     notifyChar.addEventListener('characteristicvaluechanged', onNotify);
@@ -50,13 +50,10 @@ export function createBleSensor(cfg = BLE_CONFIG) {
   }
 
   return {
-    kind: 'ble',
-    label: 'Bluetooth (ESP32)',
     ...em,
-    supported: 'bluetooth' in navigator,
     async connect() {
       if (!('bluetooth' in navigator)) throw new Error('Browser ini belum mendukung Web Bluetooth. Pakai Chrome (Android atau laptop).');
-      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: cfg.namePrefix }], optionalServices: [cfg.serviceUuid] });
+      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: BLE_CONFIG.namePrefix }], optionalServices: [BLE_CONFIG.serviceUuid] });
       device.addEventListener('gattserverdisconnected', () => em.setStatus({ connected: false, message: 'Sensor terputus' }));
       await sambungGatt();
     },

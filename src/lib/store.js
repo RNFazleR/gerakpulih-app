@@ -15,10 +15,8 @@ const kosong = () => ({
   nyeri: [],              // laporan nyeri dari app pasien
 });
 
-const ls = () => (typeof localStorage !== 'undefined' ? localStorage : null);
-
 function baca() {
-  try { return { ...kosong(), ...JSON.parse(ls()?.getItem(KEY) || '{}') }; } catch { return kosong(); }
+  try { return { ...kosong(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return kosong(); }
 }
 
 let state = baca();
@@ -30,24 +28,22 @@ export function update(fn) {
   const draft = structuredClone(state);
   fn(draft);
   state = draft;
-  ls()?.setItem(KEY, JSON.stringify(state));
+  localStorage.setItem(KEY, JSON.stringify(state));
   emit();
 }
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 export function resetDemo() {
-  ls()?.removeItem(KEY);
+  localStorage.removeItem(KEY);
   state = kosong();
   emit();
 }
 
 // Tab lain mengubah data -> muat ulang dan kabari layar.
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY || e.key === null) { state = baca(); emit(); }
-  });
-}
+window.addEventListener('storage', (e) => {
+  if (e.key === KEY || e.key === null) { state = baca(); emit(); }
+});
 
 // "Hari ini" versi demo (lihat DEMO_TODAY di dummy.js).
 export const hariIni = () => DEMO_TODAY;

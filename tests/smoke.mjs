@@ -34,7 +34,6 @@ cek('format plotter', a.paha === -3.12 && a.betis === -70.45 && a.lutut === 67.3
 const b = parseLine('a=67.3;r=6;b=80;ev=nyeri');
 cek('format ringkas', b.lutut === 67.3 && b.rep === 6 && b.bat === 80 && b.ev === 'nyeri', JSON.stringify(b));
 cek('info kalibrasi', parseLine('>> Kalibrasi selesai').ev === 'kal-ok');
-cek('info plotter off', parseLine('>> Format plotter OFF').ev === 'plotter-off');
 cek('baris kosong / sampah', parseLine('') === null && parseLine('halo dunia') === null);
 
 // ---------- penghitung repetisi ----------

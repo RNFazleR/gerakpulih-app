@@ -3,7 +3,8 @@ import { esc, fmtTgl } from '../lib/util.js';
 import { STATUS_INFO } from '../logic/rules.js';
 import { FISIOTERAPIS } from '../data/dummy.js';
 
-export const ikon = (nama, cls = '') => `<span class="material-symbols-outlined ${cls}" aria-hidden="true">${nama}</span>`;
+import { ikon } from './pasien.js';
+export { ikon };
 
 export function topbar() {
   return `<header class="fixed top-0 inset-x-0 z-30 bg-white border-b border-outline-variant">

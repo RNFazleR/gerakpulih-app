@@ -7,9 +7,9 @@
 // Catatan (lihat RENCANA_SENSOR.md): timeout 5 detik masih dianggap sukses, dan 'p' itu sakelar.
 // ============================================================
 import { createEmitter } from './base.js';
-import { parseLine, makeSample } from './protocol.js';
+import { parseLine } from './protocol.js';
 
-export function createSerialSensor({ baudRate = 115200 } = {}) {
+export function createSerialSensor() {
   const em = createEmitter();
   let port = null, reader = null, aktif = false, adaData = false, waitCal = null, timerP = null;
 
@@ -25,7 +25,7 @@ export function createSerialSensor({ baudRate = 115200 } = {}) {
     if (d.ev === 'kal-ok' && waitCal) { waitCal(); waitCal = null; }
     if (d.bat !== undefined) em.setStatus({ battery: d.bat });
     if (d.lutut !== undefined) adaData = true;
-    if (d.lutut !== undefined || d.ev === 'nyeri') em.emitSample(makeSample(d));
+    if (d.lutut !== undefined || d.ev === 'nyeri') em.emitSample({ t: Date.now(), ...d });
   }
 
   async function loopBaca() {
@@ -52,14 +52,11 @@ export function createSerialSensor({ baudRate = 115200 } = {}) {
   }
 
   return {
-    kind: 'serial',
-    label: 'USB Serial',
     ...em,
-    supported: typeof navigator !== 'undefined' && 'serial' in navigator,
     async connect() {
       if (!('serial' in navigator)) throw new Error('Browser ini belum mendukung Web Serial. Pakai Chrome atau Edge di laptop.');
       port = await navigator.serial.requestPort();
-      await port.open({ baudRate });
+      await port.open({ baudRate: 115200 });
       aktif = true; adaData = false;
       em.setStatus({ connected: true, calibrated: false, battery: null, message: 'Tersambung (USB)' });
       loopBaca();
@@ -78,6 +75,5 @@ export function createSerialSensor({ baudRate = 115200 } = {}) {
         setTimeout(() => { if (waitCal) { waitCal(); waitCal = null; } }, 5000);
       });
     },
-    setTarget() { /* sketch uji pakai target tetap; belum ada perintah target lewat serial */ },
   };
 }

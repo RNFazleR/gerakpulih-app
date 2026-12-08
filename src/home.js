@@ -1,8 +1,7 @@
 // Halaman awal: link ke kedua app, alur demo, tombol reset data demo.
 import './styles.css';
 import { resetDemo } from './lib/store.js';
-
-const ikon = (n, c = '') => `<span class="material-symbols-outlined ${c}" aria-hidden="true">${n}</span>`;
+import { ikon } from './components/pasien.js';
 
 const kartu = (href, ikonNama, judul, teks) => `<a href="${href}" class="group bg-white rounded-2xl border border-outline-variant p-6 flex flex-col gap-3 hover:border-primary-container hover:shadow-md transition">
   <div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">${ikon(ikonNama, 'text-[28px]')}</div>

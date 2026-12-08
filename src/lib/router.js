@@ -13,7 +13,7 @@ function cocok(pola, path) {
 }
 
 export function createRouter(routes, el, { awal }) {
-  let cleanup = null, sekarang = null;
+  let cleanup = null;
 
   function jalan() {
     const path = location.hash.replace(/^#/, '') || awal;
@@ -22,7 +22,6 @@ export function createRouter(routes, el, { awal }) {
     if (!route) { location.replace(`#${awal}`); return; }
     if (typeof cleanup === 'function') cleanup();
     cleanup = null;
-    sekarang = { path: route.path, params };
     // Wadah baru tiap layar, jadi event listener layar lama ikut hilang.
     const wadah = document.createElement('div');
     el.replaceChildren(wadah);
@@ -32,10 +31,4 @@ export function createRouter(routes, el, { awal }) {
 
   window.addEventListener('hashchange', jalan);
   jalan();
-  return {
-    get sekarang() { return sekarang; },
-    ke(path) { if (location.hash === `#${path}`) jalan(); else location.hash = path; },
-    ganti(path) { location.replace(`#${path}`); },
-    muatUlang: jalan,
-  };
 }
