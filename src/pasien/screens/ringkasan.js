@@ -6,6 +6,7 @@ import { LATIHAN, FISIOTERAPIS } from '../../data/dummy.js';
 import { simpanSesi, getRiwayatSudut } from '../../data/pasienData.js';
 import { PASIEN_APP_ID } from '../../data/dummy.js';
 import { hariIni } from '../../lib/store.js';
+import { pitaNyeri } from '../../logic/config.js';
 import { getSesi, totalRepetisi, hapusSesi } from '../sesiState.js';
 
 export function ringkasan(el) {
@@ -37,18 +38,48 @@ export function ringkasan(el) {
   }
 
   const persen = Math.min(100, Math.round((sudutMaks / s.target) * 100));
+  // Berhenti karena nyeri tinggi: yang utama keselamatan, bukan progres.
+  const pita = s.nyeri ? pitaNyeri(s.nyeri.skala) : null;
+  const nyeriTinggi = s.dihentikan && pita?.level === 'tinggi';
   const judul = s.dihentikan ? 'Sesi dihentikan' : 'Sesi selesai';
   const sub = s.dihentikan
     ? `${LATIHAN[s.latihan].nama} · berhenti di set ${s.setKe} · ${s.selesaiJam}`
     : `${LATIHAN[s.latihan].nama} · ${s.setTotal} set selesai · ${s.selesaiJam}`;
 
-  el.innerHTML = `${headerStack('Ringkasan sesi')}
-    <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-6">
-      <section class="flex flex-col items-center text-center pt-2">
-        <div class="w-14 h-14 rounded-full ${s.dihentikan ? 'bg-st-amber' : 'bg-st-green'} flex items-center justify-center mb-3">${ikon(s.dihentikan ? 'pause' : 'check', 'text-white text-[32px]')}</div>
+  const kepala = `<section class="flex flex-col items-center text-center pt-2">
+        <div class="w-14 h-14 rounded-full ${nyeriTinggi ? 'bg-st-red' : s.dihentikan ? 'bg-st-amber' : 'bg-st-green'} flex items-center justify-center mb-3">${ikon(nyeriTinggi ? 'healing' : s.dihentikan ? 'pause' : 'check', 'text-white text-[32px]')}</div>
         <h2 class="text-headline-lg text-[#1F2937] tracking-tight">${judul}</h2>
         <p class="text-body-lg text-muted mt-1">${esc(sub)}</p>
+      </section>`;
+  const terkirim = (teks) => `<section class="flex items-center gap-3 py-1">
+        <div class="w-10 h-10 rounded-full bg-st-blue-bg flex items-center justify-center shrink-0">${ikon('send', 'text-st-blue text-[20px]')}</div>
+        <p class="text-body-lg text-muted leading-tight">${teks}</p>
+      </section>`;
+  const fisio = `<span class="text-body-lg-bold text-[#1F2937]">Fisioterapis ${esc(FISIOTERAPIS.nama)}</span>`;
+
+  if (nyeriTinggi) {
+    el.innerHTML = `${headerStack('Ringkasan sesi')}
+    <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-6">
+      ${kepala}
+      <section class="rounded-xl bg-st-red-bg p-5 flex flex-col gap-3" role="status">
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-headline-md text-st-red">Nyeri ${s.nyeri.skala} / 10</p>
+          <span class="text-label-md text-on-error-container">dilaporkan ${esc(s.nyeri.waktu)}</span>
+        </div>
+        <div><p class="text-body-lg-bold text-on-error-container">Yang bisa dilakukan sekarang</p>
+          <p class="text-body-lg text-on-error-container mt-0.5">${esc(pita.protokol)}</p></div>
       </section>
+      ${terkirim(`${fisio} sudah diberi tahu dan akan menghubungi kalau perlu.`)}
+      <dl class="flex flex-col border-t border-[#EDF0F3]">
+        <div class="flex justify-between py-3 border-b border-[#EDF0F3]"><dt class="text-body-lg text-muted">Sudut maksimal</dt><dd class="text-body-lg-bold text-[#1F2937] tabular-nums">${sudutMaks}°</dd></div>
+        <div class="flex justify-between py-3 border-b border-[#EDF0F3]"><dt class="text-body-lg text-muted">Repetisi</dt><dd class="text-body-lg-bold text-[#1F2937] tabular-nums">${repTotal} / ${repTarget}</dd></div>
+      </dl>
+      <div class="pt-2">${tombolUtama('Selesai', 'data-act="selesai"')}</div>
+    </main>`;
+  } else {
+  el.innerHTML = `${headerStack('Ringkasan sesi')}
+    <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-6">
+      ${kepala}
       <section class="flex flex-col items-center text-center">
         <span class="text-body-lg-bold text-[#1F2937]">Sudut maksimal</span>
         <span class="my-2 text-[64px] leading-[68px] font-bold text-primary-container tracking-tight tabular-nums">${sudutMaks}°</span>
@@ -72,12 +103,10 @@ export function ringkasan(el) {
           <span class="text-label-md text-muted">${s.nyeri ? `dilaporkan ${esc(s.nyeri.waktu)}` : 'tidak ada laporan'}</span>
         </div>
       </section>
-      <section class="flex items-center gap-3 py-1">
-        <div class="w-10 h-10 rounded-full bg-st-blue-bg flex items-center justify-center shrink-0">${ikon('send', 'text-st-blue text-[20px]')}</div>
-        <p class="text-body-lg text-muted leading-tight">Hasil ini sudah otomatis terkirim ke <span class="text-body-lg-bold text-[#1F2937]">Fisioterapis ${esc(FISIOTERAPIS.nama)}</span>.</p>
-      </section>
+      ${terkirim(`Hasil ini sudah otomatis terkirim ke ${fisio}.`)}
       <div class="pt-2">${tombolUtama('Selesai', 'data-act="selesai"')}</div>
     </main>`;
+  }
 
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="selesai"]')) { hapusSesi(); location.hash = '/beranda'; }

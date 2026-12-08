@@ -11,6 +11,8 @@ const KOLOM = {
   target: { label: 'Target sudut', rentang: BATAS.target, langkah: BATAS.langkahTarget, satuan: '°' },
 };
 
+const judulKolom = (f) => (f === 'target' ? `Target sudut (${BATAS.target.join('–')}°)` : `${KOLOM[f].label} (${BATAS[f].join('–')})`);
+
 export function aturProgram(el, { id }) {
   const p = getPasien(id);
   if (!p) { location.replace('#/'); return undefined; }
@@ -30,16 +32,18 @@ export function aturProgram(el, { id }) {
     const btn = (arah, dis) => `<button type="button" data-step="${arah}" data-i="${i}" data-f="${field}" ${dis ? 'disabled' : ''}
       aria-label="${arah === '+' ? 'Tambah' : 'Kurangi'} ${k.label.toLowerCase()} ${esc(nama)}"
       class="w-14 h-full flex items-center justify-center text-primary-container text-2xl font-bold hover:bg-surface-container-low disabled:opacity-30 disabled:cursor-not-allowed">${arah === '+' ? '+' : '−'}</button>`;
+    const idGalat = `galat-${i}-${field}`;
     return `<div class="flex flex-col gap-1.5">
-      <div class="h-16 w-[220px] rounded-[10px] border ${galat ? 'border-2 border-st-red' : berubah ? 'border-2 border-primary-container' : 'border-[#8A94A0]'} bg-white flex items-stretch overflow-hidden">
+      <span class="lg:hidden text-d-label-md font-semibold text-on-surface-variant" aria-hidden="true">${judulKolom(field)}</span>
+      <div class="h-16 w-[220px] rounded-[10px] border ${galat ? 'border-2 border-st-red' : berubah ? 'border-2 border-primary-container' : 'border-[#8A94A0]'} bg-white flex items-stretch overflow-hidden focus-within:ring-2 focus-within:ring-primary-container focus-within:ring-offset-2">
         ${btn('-', galat || v <= k.rentang[0])}
         <label class="flex-1 flex items-center justify-center border-x border-[#8A94A0]">
           <span class="sr-only">${k.label} ${esc(nama)}</span>
-          <input data-i="${i}" data-f="${field}" inputmode="numeric" value="${esc(mentah ?? v)}" aria-invalid="${galat}"
+          <input data-i="${i}" data-f="${field}" inputmode="numeric" value="${esc(mentah ?? v)}" aria-invalid="${galat}"${galat ? ` aria-describedby="${idGalat}"` : ''}
             class="w-16 text-center text-[22px] font-semibold text-on-surface bg-transparent focus:outline-none"><span class="text-[22px] font-semibold">${k.satuan}</span></label>
         ${btn('+', galat || v >= k.rentang[1])}
       </div>
-      ${galat ? `<span class="text-d-label-md font-semibold text-st-red" role="alert">Harus ${k.rentang[0]}–${k.rentang[1]}${k.satuan}</span>` : ''}
+      ${galat ? `<span id="${idGalat}" class="text-d-label-md font-semibold text-st-red" role="alert">Harus ${k.rentang[0]}–${k.rentang[1]}${k.satuan}</span>` : ''}
       ${berubah ? `<span class="text-d-label-md"><b class="text-primary-container">Diubah</b> <span class="text-on-surface-variant">· sebelumnya ${asli[i][field]}${k.satuan}</span></span>` : ''}
     </div>`;
   }
@@ -48,12 +52,12 @@ export function aturProgram(el, { id }) {
     const fokus = document.activeElement?.matches?.('input[data-i]') ? `${document.activeElement.dataset.i}:${document.activeElement.dataset.f}` : null;
     const rows = draft.map((x, i) => {
       const l = LATIHAN[x.latihan];
-      const target = l.targetBisaDiubah ? stepper(i, 'target') : `<span class="text-d-body-lg text-on-surface-variant">${esc(l.targetTetapLabel)}</span>`;
-      return `<tr class="${i < draft.length - 1 ? 'border-b border-outline-variant' : ''}">
-        <td class="py-6 pl-8 pr-4 align-top"><div class="text-d-title-md text-on-surface">${esc(l.nama)}</div><div class="text-d-body-md text-on-surface-variant">${esc(l.deskripsi)}</div></td>
-        <td class="py-6 px-4 align-top">${stepper(i, 'set')}</td>
-        <td class="py-6 px-4 align-top">${stepper(i, 'repetisi')}</td>
-        <td class="py-6 pl-4 pr-8 align-top">${target}</td></tr>`;
+      const target = l.targetBisaDiubah ? stepper(i, 'target') : `<div class="flex flex-col gap-1.5"><span class="lg:hidden text-d-label-md font-semibold text-on-surface-variant">Target sudut</span><span class="text-d-body-lg text-on-surface-variant">${esc(l.targetTetapLabel)}</span></div>`;
+      return `<tr class="flex flex-wrap gap-x-2 pb-4 lg:pb-0 lg:table-row ${i < draft.length - 1 ? 'border-b border-outline-variant' : ''}">
+        <td class="w-full lg:w-auto px-6 pt-6 pb-2 lg:py-6 lg:pl-8 lg:pr-4 align-top"><div class="text-d-title-md text-on-surface">${esc(l.nama)}</div><div class="text-d-body-md text-on-surface-variant">${esc(l.deskripsi)}</div></td>
+        <td class="px-6 py-2 lg:py-6 lg:px-4 align-top">${stepper(i, 'set')}</td>
+        <td class="px-6 py-2 lg:py-6 lg:px-4 align-top">${stepper(i, 'repetisi')}</td>
+        <td class="px-6 py-2 lg:py-6 lg:pl-4 lg:pr-8 align-top">${target}</td></tr>`;
     }).join('');
     const perubahan = bandingkanProgram(asli, draft).length;
 
@@ -61,7 +65,7 @@ export function aturProgram(el, { id }) {
       <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div class="flex flex-col gap-1">
-            <a href="#/pasien/${esc(id)}" class="inline-flex items-center text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}${esc(p.nama)}</a>
+            <a href="#/pasien/${esc(id)}" class="inline-flex items-center min-h-[44px] -my-3 text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}${esc(p.nama)}</a>
             <h1 class="text-d-headline-lg text-on-surface mt-1">Atur program latihan</h1>
             <p class="text-d-body-lg text-on-surface-variant">${esc(p.nama)} · Pasca ${esc(p.operasi)} ${esc(p.sisi)} · minggu ${p.minggu}</p>
           </div>
@@ -73,11 +77,11 @@ export function aturProgram(el, { id }) {
           </dl>
         </div>
         <div class="bg-white border border-outline-variant rounded-xl overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[900px]">
-            <thead class="bg-surface-container-low/60"><tr class="border-b border-outline-variant text-d-label-lg font-semibold text-on-surface-variant">
-              <th class="py-4 pl-8 pr-4">Latihan</th><th class="py-4 px-4">Set (${BATAS.set.join('–')})</th>
-              <th class="py-4 px-4">Repetisi (${BATAS.repetisi.join('–')})</th><th class="py-4 pl-4 pr-8">Target sudut (${BATAS.target.join('–')}°)</th></tr></thead>
-            <tbody>${rows}</tbody></table></div>
+          <table class="block lg:table w-full text-left border-collapse lg:min-w-[900px]">
+            <thead class="hidden lg:table-header-group bg-surface-container-low/60"><tr class="border-b border-outline-variant text-d-label-lg font-semibold text-on-surface-variant">
+              <th class="py-4 pl-8 pr-4">Latihan</th><th class="py-4 px-4">${judulKolom('set')}</th>
+              <th class="py-4 px-4">${judulKolom('repetisi')}</th><th class="py-4 pl-4 pr-8">${judulKolom('target')}</th></tr></thead>
+            <tbody class="block lg:table-row-group">${rows}</tbody></table></div>
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <p class="flex items-start gap-2 text-d-body-lg text-on-surface-variant max-w-xl">${ikon('info', 'text-[22px] mt-0.5')}Berlaku mulai sesi berikutnya. ${esc(p.nama)} akan mendapat notifikasi di aplikasinya.</p>
           <div class="flex items-center gap-3">

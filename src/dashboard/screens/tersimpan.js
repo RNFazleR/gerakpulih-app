@@ -32,7 +32,7 @@ export function tersimpan(el, { id }) {
   el.innerHTML = `${topbar()}
     <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
       <div class="flex flex-col gap-1">
-        <a href="#/pasien/${esc(id)}" class="inline-flex items-center text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}${esc(p.nama)}</a>
+        <a href="#/pasien/${esc(id)}" class="inline-flex items-center min-h-[44px] -my-3 text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}${esc(p.nama)}</a>
         <h1 class="text-d-headline-lg text-on-surface mt-1">Program latihan</h1>
         <p class="text-d-body-lg text-on-surface-variant">${esc(p.nama)} · Pasca ${esc(p.operasi)} ${esc(p.sisi)} · minggu ${p.minggu}</p>
       </div>

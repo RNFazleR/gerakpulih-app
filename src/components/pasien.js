@@ -4,14 +4,14 @@ import { REP } from '../logic/config.js';
 
 export const ikon = (nama, cls = '') => `<span class="material-symbols-outlined ${cls}" aria-hidden="true">${nama}</span>`;
 
-const avatar = `<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0" aria-label="Profil Pak Hendra">${ikon('person', 'text-on-primary text-[18px]')}</div>`;
+const avatar = `<div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0" role="img" aria-label="Profil Pak Hendra">${ikon('person', 'text-on-primary text-[18px]')}</div>`;
 
 /** Header utama (Beranda/Riwayat): ikon + judul kiri, avatar kanan. */
 export function headerTab(judul) {
   return `<header class="fixed top-0 inset-x-0 z-30 bg-surface/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
     <div class="h-16 px-margin max-w-[600px] mx-auto flex items-center justify-between">
       <div class="flex items-center gap-2">${ikon('accessibility_new', 'text-primary text-[28px]')}
-        <h1 class="text-headline-md text-primary tracking-tight">${esc(judul)}</h1></div>
+        <p class="text-headline-md text-primary tracking-tight">${esc(judul)}</p></div>
       ${avatar}
     </div></header>`;
 }
@@ -38,7 +38,7 @@ export function navBawah(aktif) {
 }
 
 export const tombolUtama = (isi, attrs = '') => `<button type="button" ${attrs}
-  class="w-full h-[72px] rounded-xl bg-primary-container text-on-primary text-button-primary flex items-center justify-center gap-2.5 active:bg-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-fixed">${isi}</button>`;
+  class="w-full h-[72px] rounded-xl bg-primary-container text-on-primary text-button-primary flex items-center justify-center gap-2.5 active:bg-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed">${isi}</button>`;
 
 export const tombolKedua = (isi, attrs = '') => `<button type="button" ${attrs}
   class="w-full h-[64px] rounded-xl bg-white border-[1.5px] border-[#8A94A0] text-on-surface text-button-secondary flex items-center justify-center gap-2 active:bg-slate-100 transition-colors disabled:opacity-40">${isi}</button>`;

@@ -40,7 +40,7 @@ export function detail(el, { id }) {
       <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div class="flex flex-col gap-1">
-            <a href="#/" class="inline-flex items-center text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}Semua pasien</a>
+            <a href="#/" class="inline-flex items-center min-h-[44px] -my-3 text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}Semua pasien</a>
             <div class="flex flex-wrap items-center gap-3 mt-1"><h1 class="text-d-headline-lg text-on-surface">${esc(p.nama)}</h1>${badgeStatus(p.status)}</div>
             <p class="text-d-body-lg text-on-surface-variant">${esc(p.diagnosis || `Pasca ${p.operasi} ${p.sisi}`)} · minggu ${p.minggu} · ${p.usia} tahun</p>
           </div>
