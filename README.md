@@ -86,11 +86,19 @@ Pilih sumber lewat panel Demo di app pasien.
 - PRD di Racik Plan menyebut React. Di sini pakai JavaScript biasa sesuai README ini, supaya ringan dan gampang dibaca. Salinan PRD ada di `plan/PRD.md`.
 - Tanggal demo 26 November 2026 itu hari Kamis, jadi Beranda menulis "Kamis" (di Stitch tertulis "Rabu").
 - Langkah strap di Pasang Alat bisa diketuk untuk menandai selesai. Tombol kalibrasi baru aktif setelah kedua strap ditandai dan alat tersambung.
+- Hasil review UI/UX (`../review-uiux-webapp.md`, 12 temuan, semua sudah diperbaiki):
+  - Kalau sesi dihentikan karena nyeri tinggi (7 ke atas), Ringkasan dibuka dengan kotak nyeri, saran, dan "Fisioterapis sudah diberi tahu". Sudut dan repetisi jadi daftar kecil, tanpa chip "lebih jauh dari kemarin" dan bar progres.
+  - Atur Program di bawah lebar 1024 px (tablet) tampil sebagai kartu per latihan, bukan tabel.
+  - Beranda: "target 90°" pindah ke bawah "3 × 10" supaya deskripsi Heel slide muat satu baris.
+  - Aksesibilitas: garis fokus teal di semua tombol, satu `h1` per layar, pesan galat Atur Program ditautkan ke field-nya, tautan kembali dashboard 44 px, elemen yang difokus tidak tertutup header/nav, transisi mati kalau `prefers-reduced-motion` aktif.
+  - Panel demo jadi dialog modal: Esc menutup, fokus terkunci di dalam panel, tab tepi bisa diketuk di area 44 px.
 
 ## Sudah dites
 
-- `tests/smoke.mjs`: 47 cek lulus.
+- `tests/smoke.mjs`: 46 cek lulus.
 - Di browser (Chrome, mode HP 375 px dan desktop): Pasang Alat dan kalibrasi, Sesi dengan hitungan otomatis dari simulasi, skenario terlalu cepat, istirahat antar set, lapor nyeri lalu lanjut, Ringkasan, Riwayat, Daftar Pasien, Detail, Atur Program, Program Tersimpan, banner program baru di Beranda, dan sinkron antar tab tanpa reload.
+- Setelah perbaikan UI/UX: Ringkasan setelah nyeri 7 (375 px), Atur Program di 768 px dan 1280 px (tidak geser ke samping, galat terbaca), fokus keyboard di tombol utama, panel demo (Tab berputar, Esc).
+- Belum: pembaca layar sungguhan (TalkBack/NVDA), HP Android asli, mode lanskap.
 
 ## Tes cepat
 
