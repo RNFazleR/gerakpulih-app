@@ -1,75 +1,66 @@
 // ============================================================
-// SENSOR LEWAT BLUETOOTH LE (Web Bluetooth, Chrome Android / desktop).
-// >>> INI TITIK COLOK UTAMA UNTUK ALAT ASLI <<<
-// Firmware belum punya BLE, jadi UUID di bawah masih CONTOH.
-// Begitu tim firmware bikin service BLE di ESP32-S3, samakan UUID-nya di sini.
-// Data notifikasi dibaca sebagai teks dan diparse oleh parseLine() (lihat protocol.js).
+// SENSOR LEWAT BLUETOOTH LE. Dipakai di APK Android (plugin Capacitor) dan di Chrome
+// (plugin yang sama memakai Web Bluetooth kalau bukan di APK).
+// Firmware: firmware/gerakpulih_ble/gerakpulih_ble.ino (pola Nordic UART, nama "GerakPulih").
+//   alat -> HP : a=42.5 | a=170.2;m=1 (mentah) | ev=kal-ok | ev=nyeri | ev=imu-gagal
+//   HP -> alat : k (kalibrasi), t35 (target), diakhiri '\n'
+// Baca baris, kirim target, dan kalibrasi ada di alat.js (sama dengan jalur USB).
 // ============================================================
+import { BleClient, textToDataView, dataViewToText } from '@capacitor-community/bluetooth-le';
 import { createEmitter } from './base.js';
-import { parseLine } from './protocol.js';
+import { createAlat } from './alat.js';
 
 export const BLE_CONFIG = {
   namePrefix: 'GerakPulih',
-  serviceUuid: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',  // contoh: Nordic UART Service
-  notifyUuid: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',   // ESP32 -> app (TX)
-  writeUuid: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',    // app -> ESP32 (RX): 'c', 'r', 't=100'
+  serviceUuid: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',  // Nordic UART Service
+  notifyUuid: '6e400003-b5a3-f393-e0a9-e50e24dcca9e',   // TX: alat -> HP
+  writeUuid: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',    // RX: HP -> alat
 };
 
-export function createBleSensor() {
+/** client bisa diganti BLE palsu untuk tes. */
+export function createBleSensor({ client = BleClient } = {}) {
   const em = createEmitter();
-  let device, notifyChar, writeChar, waitCal = null;
-  const dec = new TextDecoder();
-  let buf = '';
+  const { serviceUuid: S, notifyUuid: TX, writeUuid: RX } = BLE_CONFIG;
+  let deviceId = null, buf = '';
 
-  async function send(text) { if (writeChar) await writeChar.writeValue(new TextEncoder().encode(text)); }
+  async function send(text) {
+    if (!deviceId) return;
+    try { await client.write(deviceId, S, RX, textToDataView(`${text}\n`)); } catch { /* alat sedang putus */ }
+  }
+  const alat = createAlat(em, send);
 
-  function onNotify(e) {
-    buf += dec.decode(e.target.value);
-    const lines = buf.split('\n');
+  function onData(dv) {
+    buf += dataViewToText(dv);
+    const lines = buf.split(/\r?\n/);
     buf = lines.pop();
-    // kalau firmware kirim tanpa newline, anggap satu notifikasi = satu paket
-    if (!lines.length && buf.length) { lines.push(buf); buf = ''; }
-    for (const line of lines) {
-      const d = parseLine(line);
-      if (!d) continue;
-      if (d.bat !== undefined) em.setStatus({ battery: d.bat });
-      if (d.ev === 'kal-ok' && waitCal) { waitCal(); waitCal = null; }
-      if (d.lutut !== undefined || d.ev) em.emitSample({ t: Date.now(), ...d });
-    }
+    lines.forEach(alat.handle);
   }
 
-  async function sambungGatt() {
-    const server = await device.gatt.connect();
-    const service = await server.getPrimaryService(BLE_CONFIG.serviceUuid);
-    notifyChar = await service.getCharacteristic(BLE_CONFIG.notifyUuid);
-    writeChar = await service.getCharacteristic(BLE_CONFIG.writeUuid).catch(() => null);
-    await notifyChar.startNotifications();
-    notifyChar.removeEventListener('characteristicvaluechanged', onNotify);
-    notifyChar.addEventListener('characteristicvaluechanged', onNotify);
-    em.setStatus({ connected: true, message: 'Tersambung' });
+  async function sambung() {
+    await client.connect(deviceId, () => em.setStatus({ connected: false, message: 'Sensor terputus' }));
+    alat.reset(); buf = '';
+    await client.startNotifications(deviceId, S, TX, onData);
+    em.setStatus({ connected: true, calibrated: false, battery: null, message: 'Tersambung (Bluetooth)' });
   }
 
   return {
     ...em,
     async connect() {
-      if (!('bluetooth' in navigator)) throw new Error('Browser ini belum mendukung Web Bluetooth. Pakai Chrome (Android atau laptop).');
-      device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: BLE_CONFIG.namePrefix }], optionalServices: [BLE_CONFIG.serviceUuid] });
-      device.addEventListener('gattserverdisconnected', () => em.setStatus({ connected: false, message: 'Sensor terputus' }));
-      await sambungGatt();
+      await client.initialize();
+      const dev = await client.requestDevice({ namePrefix: BLE_CONFIG.namePrefix, optionalServices: [S] });
+      deviceId = dev.deviceId;
+      await sambung();
     },
     // Sambung ulang ke alat yang sama tanpa dialog pilih perangkat (dipakai sambung ulang otomatis).
     async reconnect() {
-      if (!device?.gatt) throw new Error('Alat belum pernah dipilih.');
-      await sambungGatt();
+      if (!deviceId) throw new Error('Alat belum pernah dipilih.');
+      await sambung();
     },
-    disconnect() { device?.gatt?.disconnect(); em.setStatus({ connected: false, message: 'Terputus' }); },
-    calibrate() {
-      return new Promise((res) => {
-        waitCal = () => { em.setStatus({ calibrated: true }); res({}); };
-        send('c');
-        setTimeout(() => { if (waitCal) { waitCal(); waitCal = null; } }, 5000);
-      });
+    async disconnect() {
+      try { if (deviceId) await client.disconnect(deviceId); } catch { /* sudah putus */ }
+      em.setStatus({ connected: false, message: 'Terputus' });
     },
-    setTarget(t) { send(`t=${t}`); },   // usulan: firmware pakai target ini untuk getar/LED
+    calibrate: alat.calibrate,
+    setTarget: alat.setTarget,
   };
 }

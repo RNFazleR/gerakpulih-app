@@ -46,7 +46,7 @@ export function pasangDemoPanel() {
           <div class="flex flex-wrap gap-2">${sumber}</div>
           <p class="text-[14px] ${status.connected ? 'text-st-green' : 'text-st-red'}">${esc(status.message || '')}${status.calibrated ? ' · terkalibrasi' : ''}</p>
           ${galat ? `<p class="text-[14px] text-st-red">${esc(galat)}</p>` : ''}
-          ${sensor.kind === 'ble' ? '<p class="text-[13px] text-muted">UUID Bluetooth masih contoh (Nordic UART). Samakan dengan firmware di src/sensor/bleSensor.js.</p>' : ''}
+          ${sensor.kind === 'ble' ? '<p class="text-[13px] text-muted">Pilih perangkat "GerakPulih". Alat perlu firmware versi BLE (firmware/gerakpulih_ble).</p>' : ''}
         </div>
         ${skenario}
         <div class="flex flex-col gap-2"><span class="text-[13px] font-semibold uppercase tracking-wide text-muted">Kejadian</span>

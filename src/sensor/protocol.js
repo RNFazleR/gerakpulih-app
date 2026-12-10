@@ -6,8 +6,10 @@
 //     Selama status "kalibrasi"/"belum kalibrasi" sudutnya masih mentah -> ditandai mentah.
 // Format 2 (Serial Plotter, kode uji lama):
 //     paha:-3.12,betis:-70.45,lutut:67.33
-// Format 3 (ringkas, usulan untuk BLE):
+// Format 3 (ringkas, dipakai jalur BLE, firmware/gerakpulih_ble):
 //     a=67.3;r=6;b=80;ev=nyeri        a=sudut lutut, r=repetisi, b=baterai %, ev=kejadian
+//     a=170.2;m=1                     m=1: sudut mentah, alat sedang kalibrasi
+//     ev=kal-ok | ev=nyeri | ev=imu-gagal
 // Baris khusus firmware:
 //     ">> Kalibrasi selesai..."  -> ev 'kal-ok'
 //     ">> NYERI ke-1 ..."        -> ev 'nyeri' (tombol nyeri di alat)
@@ -15,7 +17,7 @@
 //     "IMU ...: TIDAK TERDETEKSI" -> ev 'imu-gagal', imu: ['betis', ...]
 // ============================================================
 
-const ALIAS = { a: 'lutut', r: 'rep', b: 'bat' };
+const ALIAS = { a: 'lutut', r: 'rep', b: 'bat', m: 'mentah' };
 
 export function parseLine(raw) {
   const line = String(raw ?? '').trim();

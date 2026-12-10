@@ -86,6 +86,47 @@ console.log('sensor USB serial');
   await s.disconnect();
 }
 
+// ---------- sensor Bluetooth (klien BLE palsu) ----------
+console.log('sensor Bluetooth');
+{
+  cek('BLE: format ringkas mentah', parseLine('a=170.2;m=1').mentah === 1 && parseLine('ev=kal-ok').ev === 'kal-ok');
+  const terkirim = [];
+  let notif = null, putus = null;
+  const enc = (t) => new DataView(new TextEncoder().encode(t).buffer);
+  const client = {
+    async initialize() {},
+    async requestDevice(o) { client.opsi = o; return { deviceId: 'gp-1' }; },
+    async connect(id, onDisc) { putus = onDisc; },
+    async startNotifications(id, s, c, cb) { notif = cb; },
+    async write(id, s, c, dv) { terkirim.push(new TextDecoder().decode(dv)); },
+    async disconnect() {},
+  };
+  const { createBleSensor, BLE_CONFIG } = await imp('src/sensor/bleSensor.js');
+  const s = createBleSensor({ client });
+  const sampel = [];
+  s.onSample((x) => sampel.push(x));
+  s.setTarget(35);
+  await s.connect();
+  cek('BLE: cari perangkat GerakPulih', client.opsi.namePrefix === 'GerakPulih' && client.opsi.optionalServices[0] === BLE_CONFIG.serviceUuid);
+  cek('BLE: status tersambung', s.getStatus().connected && s.getStatus().message === 'Tersambung (Bluetooth)');
+  notif(enc('ev=kal-ok\na=170.2;m=1\n'));
+  await new Promise((r) => setTimeout(r, 10));
+  cek('BLE: kalibrasi dari alat terbaca, sudut mentah disembunyikan', s.getStatus().calibrated && sampel.length === 0);
+  cek('BLE: target dikirim ke alat', terkirim.includes('t35\n'), JSON.stringify(terkirim));
+  notif(enc('a=4')); notif(enc('2.5\n'));   // satu baris terpotong jadi dua paket
+  cek('BLE: paket terpotong digabung', sampel.at(-1)?.lutut === 42.5, JSON.stringify(sampel));
+  notif(enc('ev=nyeri\n'));
+  cek('BLE: tombol nyeri diteruskan', sampel.at(-1)?.ev === 'nyeri');
+  notif(enc('ev=imu-gagal\n'));
+  cek('BLE: pesan IMU tidak terdeteksi', s.getStatus().message === 'IMU tidak terdeteksi, cek kabel', s.getStatus().message);
+  const kal = s.calibrate();
+  await new Promise((r) => setTimeout(r, 10));
+  notif(enc('ev=kal-ok\n'));
+  cek('BLE: kalibrasi kirim k dan menunggu balasan', terkirim.includes('k\n') && (await kal).ok === true);
+  putus('gp-1');
+  cek('BLE: alat putus terdeteksi', !s.getStatus().connected && s.getStatus().message === 'Sensor terputus');
+}
+
 // ---------- penghitung repetisi ----------
 console.log('penghitung repetisi');
 const { createRepCounter } = await imp('src/logic/repCounter.js');

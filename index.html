@@ -7,6 +7,8 @@
 </head>
 <body class="bg-background text-on-surface">
   <div id="app"></div>
+  <!-- Di APK Android langsung buka app pasien -->
+  <script>if (window.Capacitor?.isNativePlatform?.()) location.replace('./pasien/index.html');</script>
   <script type="module" src="/src/home.js"></script>
 </body>
 </html>
