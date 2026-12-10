@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 
 const root = resolve(process.argv[2] || '.');
 const imp = (p) => import(pathToFileURL(resolve(root, p)).href);
+// Jangan pernah sinkron ke Firebase asli selama tes (lihat src/lib/cloud.js).
+globalThis.GERAKPULIH_OFFLINE = true;
 
 // ---------- lingkungan browser palsu ----------
 const dom = new JSDOM('<!doctype html><body><div id="app"></div></body>', { url: 'http://localhost/pasien/', pretendToBeVisual: true });
@@ -272,6 +274,32 @@ cek('Atur Program: tersimpan', data.getProgram('hendra')[0].set === 4);
 
 el = div(); tersimpan(el, { id: 'hendra' });
 cek('Program Tersimpan: pesan', el.textContent.includes('Program tersimpan dan dikirim'));
+
+// ---------- sinkron online (server Firestore palsu) ----------
+console.log('sinkron online');
+{
+  const tunggu = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+  let server = { sesi: [{ id: 'dari-laptop' }], nyeri: [], program: {}, programSebelumnya: {}, programBaru: {} };
+  let gagalSekali = true;
+  cek('tanpa Firebase status "mati"', store.getSinkron().status === 'mati');
+  store.pasangSinkron({
+    jedaUlang: 10,
+    async transaksi(ubah) {
+      if (gagalSekali) { gagalSekali = false; throw new Error('offline'); }
+      server = ubah(structuredClone(server));
+    },
+  });
+  data.simpanNyeri({ skala: 6 });
+  await tunggu(60);
+  cek('perubahan lokal ditumpuk di atas data server (tidak menimpa sesi laptop)',
+    server.sesi[0]?.id === 'dari-laptop' && server.nyeri.at(-1)?.skala === 6, JSON.stringify(server));
+  cek('gagal kirim dicoba ulang', gagalSekali === false && server.nyeri.length === 1);
+  store.terimaRemote({ ...server, sesi: [...server.sesi, { id: 'dari-hp' }] });
+  cek('data dari perangkat lain muncul', store.getState().sesi.some((x) => x.id === 'dari-hp'));
+  store.resetDemo();
+  await tunggu();
+  cek('reset ikut mengosongkan data online', server.sesi.length === 0 && server.nyeri.length === 0);
+}
 
 console.log(`\n${lulus} lulus, ${gagal} gagal`);
 process.exit(gagal ? 1 : 0);

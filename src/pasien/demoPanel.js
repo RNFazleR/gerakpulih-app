@@ -7,7 +7,16 @@ import { ikon } from '../components/pasien.js';
 import { esc } from '../lib/util.js';
 import { sensor, SUMBER } from '../sensor/index.js';
 import { SKENARIO } from '../sensor/mockSensor.js';
-import { resetDemo } from '../lib/store.js';
+import { resetDemo, getSinkron, subscribe } from '../lib/store.js';
+
+// Status sinkron online (Firebase): teks dan warna.
+const SINKRON = {
+  mati: ['Data cuma tersimpan di perangkat ini (Firebase belum diisi).', 'text-muted'],
+  menyambung: ['Menyambung ke database online...', 'text-muted'],
+  aktif: ['Tersinkron online dengan dashboard.', 'text-st-green'],
+  offline: ['Offline: data disimpan dulu, dikirim begitu ada internet.', 'text-st-red'],
+  gagal: ['Sinkron online gagal', 'text-st-red'],
+};
 
 export function pasangDemoPanel() {
   const host = document.createElement('div');
@@ -56,6 +65,7 @@ export function pasangDemoPanel() {
           </div></div>
         <div class="flex flex-col gap-2"><span class="text-[13px] font-semibold uppercase tracking-wide text-muted">Sesi (di layar Sesi Latihan)</span>
           <div class="flex flex-wrap gap-2">${chip(false, 'data-act="tambah"', '+1 repetisi')}${chip(false, 'data-act="selesai-set"', 'Selesaikan set')}</div></div>
+        <p class="text-[14px] ${SINKRON[getSinkron().status][1]}">${esc(SINKRON[getSinkron().status][0])}${getSinkron().pesan ? ` (${esc(getSinkron().pesan)})` : ''}</p>
         <div class="flex flex-wrap gap-2 pt-2 border-t border-surface-variant">
           <a href="../dashboard/" target="_blank" rel="noopener" class="min-h-[44px] px-3 rounded-lg text-[15px] font-semibold border border-outline-variant flex items-center gap-1">${ikon('open_in_new', 'text-[18px]')}Buka dashboard</a>
           ${chip(false, 'data-act="reset"', 'Reset data demo')}
@@ -119,6 +129,8 @@ export function pasangDemoPanel() {
   });
 
   sensor.onStatus((st) => { status = st; if (buka) render(); });
+  let sinkronTerakhir = getSinkron().status;
+  subscribe(() => { if (getSinkron().status !== sinkronTerakhir) { sinkronTerakhir = getSinkron().status; if (buka) render(); } });
   window.addEventListener('hashchange', render);
   render();
 }

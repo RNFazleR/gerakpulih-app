@@ -49,7 +49,13 @@ App pasien juga dibungkus jadi APK pakai Capacitor (folder `android/`). Di APK, 
 3. **Pasang di HP**: kirim file APK ke HP, buka, izinkan "pasang dari sumber tidak dikenal".
 4. **Sambungkan**: buka app, Panel demo > Sumber sensor > **Bluetooth**, izinkan akses Bluetooth/lokasi, pilih `GerakPulih`. Alat harus menyala dan tidak sedang tersambung ke HP lain.
 
-Hasil sesi di APK tersimpan di HP itu sendiri, jadi tidak muncul di dashboard laptop (belum ada server).
+## Sinkron HP <-> laptop (Firebase)
+
+Semua data demo (program, sesi, laporan nyeri) disimpan juga di Firestore project `gerakpulih` (satu dokumen `gerakpulih/demo`), jadi sesi dan nyeri dari app HP langsung muncul di dashboard laptop, dan program yang diubah di dashboard langsung sampai ke HP. Butuh internet di kedua perangkat. Status sinkron terlihat di Panel demo ("Tersinkron online dengan dashboard"). "Reset data demo" mengosongkan data di semua perangkat.
+
+- Konfigurasi di `src/data/firebaseConfig.js`. Kosongkan `apiKey` untuk kembali ke mode offline (data cuma di perangkat itu).
+- Kode di `src/lib/cloud.js` (Firestore) dan `src/lib/store.js` (antrean kirim, coba ulang tiap 5 detik kalau offline). Perubahan dikirim lewat transaksi, jadi HP dan laptop yang menyimpan bersamaan tidak saling menimpa.
+- Aturan Firestore membuka dokumen demo itu untuk siapa saja (tanpa login). Cuma untuk data dummy, jangan isi data pasien asli.
 
 ## Alur demo (tanpa alat)
 
@@ -71,7 +77,8 @@ src/
   logic/config.js      angka yang bisa disetel (ambang repetisi, pita nyeri, aturan status)
   logic/repCounter.js  penghitung repetisi dari aliran sudut lutut
   logic/rules.js       aturan status pasien di dashboard (tanpa AI, berbasis aturan)
-  lib/store.js         state demo di localStorage, sinkron antar tab
+  lib/store.js         state demo di localStorage, sinkron antar tab dan (kalau Firebase diisi) antar perangkat
+  lib/cloud.js         sinkron online lewat Firestore
   sensor/              sumber data sensor (lihat di bawah)
   components/          header, nav, gauge sudut, diagram kaki (pasien); topbar, grafik (dashboard)
   pasien/screens/      Beranda, Pasang Alat, Sesi, Lapor Nyeri, Ringkasan, Riwayat
@@ -94,7 +101,7 @@ Pilih sumber lewat panel Demo di app pasien.
 ## Yang masih dummy atau belum
 
 - Semua pasien, riwayat, kepatuhan, dan nyeri di dashboard dummy. Data pasien selain Pak Hendra digenerate.
-- Belum ada backend atau login. "Terkirim ke fisioterapis" artinya disimpan di localStorage browser yang sama.
+- Belum ada login. Data disinkronkan lewat satu dokumen Firestore yang terbuka (lihat "Sinkron HP <-> laptop"); semua pasien dan fisioterapis memakai data yang sama.
 - Cuma heel slide yang punya logika hitung. SLR dan sit-to-stand tampil di daftar tapi belum dihitung.
 - Target heel slide Pak Hendra 35° (riwayat 18° → 36°), sesuai masukan dosen 10 Des 2026: fase awal pasca operasi sekitar 30–40°. Alur demo fisioterapis menaikkan target jadi 40°. Pasien lain di dashboard masih pakai target lama (70–120°).
 - Ambang repetisi (mulai di atas 15°, selesai di bawah 10° seperti `BATAS_LURUS` firmware, minimal 1,5 detik, toleransi 3° dari target) dan teks pita nyeri "sedang" (4 sampai 6) masih tebakan. Ubah di `src/logic/config.js`, cek ke dosen atau fisioterapis.
@@ -108,7 +115,7 @@ Pilih sumber lewat panel Demo di app pasien.
 ## Beda dari desain / rencana awal
 
 - PRD di Racik Plan menyebut React. Di sini pakai JavaScript biasa sesuai README ini, supaya ringan dan gampang dibaca. Salinan PRD ada di `plan/PRD.md`.
-- Tanggal demo 26 November 2026 itu hari Kamis, jadi Beranda menulis "Kamis" (di Stitch tertulis "Rabu").
+- "Hari ini" pakai tanggal asli perangkat. Data dummy ditulis untuk 26 Nov 2026 lalu digeser otomatis ke hari ini (`DEMO_TODAY` di `src/data/dummy.js`; ganti ke `BASIS` untuk mengunci ke tanggal storyboard). Jadi tanggal di layar beda dengan Stitch.
 - Langkah strap di Pasang Alat bisa diketuk untuk menandai selesai. Tombol kalibrasi baru aktif setelah kedua strap ditandai dan alat tersambung.
 - Hasil review UI/UX (`../review-uiux-webapp.md`, 12 temuan, semua sudah diperbaiki):
   - Kalau sesi dihentikan karena nyeri tinggi (7 ke atas), Ringkasan dibuka dengan kotak nyeri, saran, dan "Fisioterapis sudah diberi tahu". Sudut dan repetisi jadi daftar kecil, tanpa chip "lebih jauh dari kemarin" dan bar progres.
@@ -119,7 +126,7 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ## Sudah dites
 
-- `tests/smoke.mjs`: 72 cek lulus (termasuk sensor Bluetooth dengan klien BLE palsu) (termasuk parser format firmware dan sensor USB dengan port palsu).
+- `tests/smoke.mjs`: 77 cek lulus (termasuk sensor Bluetooth dengan klien BLE palsu, sinkron online dengan server palsu) (termasuk parser format firmware dan sensor USB dengan port palsu).
 - Dengan alat asli (10 Des 2026, COM17): `t45` dan `t40` dibalas firmware, `k` memulai kalibrasi ulang, baris status terbaca. Alur lengkap di app lewat Web Serial belum dicoba karena pilihan port harus diklik sendiri di Chrome.
 - Di browser (Chrome, mode HP 375 px dan desktop): Pasang Alat dan kalibrasi, Sesi dengan hitungan otomatis dari simulasi, skenario terlalu cepat, istirahat antar set, lapor nyeri lalu lanjut, Ringkasan, Riwayat, Daftar Pasien, Detail, Atur Program, Program Tersimpan, banner program baru di Beranda, dan sinkron antar tab tanpa reload.
 - Setelah perbaikan UI/UX: Ringkasan setelah nyeri 7 (375 px), Atur Program di 768 px dan 1280 px (tidak geser ke samping, galat terbaca), fokus keyboard di tombol utama, panel demo (Tab berputar, Esc).
