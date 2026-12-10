@@ -4,6 +4,7 @@
 // Skenario bisa diganti dari panel Demo di app pasien.
 // ============================================================
 import { createEmitter } from './base.js';
+import { REP } from '../logic/config.js';
 
 export const SKENARIO = [
   { id: 'normal', label: 'Normal' },
@@ -20,7 +21,7 @@ export function createMockSensor() {
 
   function sudutPada(ms) {
     if (skenario === 'manual') return manual;
-    const puncak = skenario === 'dangkal' ? Math.max(38, target - 22) : target + 3;
+    const puncak = skenario === 'dangkal' ? Math.max(REP.sudutMulai + 8, target - 12) : target + 3;
     const [naik, tahan, turun, rehat] = skenario === 'cepat' ? [450, 100, 400, 900] : [2400, 500, 2000, 1200];
     const x = ms % (naik + tahan + turun + rehat);
     let v = 0;

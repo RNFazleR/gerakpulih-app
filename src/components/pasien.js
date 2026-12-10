@@ -76,10 +76,18 @@ export function gauge(target) {
     </div></div>`;
 }
 
-/** Perbarui gauge tanpa render ulang (dipanggil 20x per detik). */
+/** Perbarui gauge tanpa render ulang (simulasi 20x per detik, alat USB 2x per detik).
+ *  Lama animasi busur = jarak antar data, jadi data jarang tetap terlihat mulus. */
+let gaugeTerakhir = 0;
 export function setGauge(root, sudut) {
   const f = Math.max(0, Math.min(1, sudut / REP.skalaGauge));
-  root.querySelector('[data-arc]')?.setAttribute('stroke-dashoffset', (PANJANG * (1 - f)).toFixed(2));
+  const arc = root.querySelector('[data-arc]');
+  if (arc) {
+    const now = performance.now();
+    arc.style.transitionDuration = `${Math.round(Math.min(600, Math.max(90, now - gaugeTerakhir)))}ms`;
+    gaugeTerakhir = now;
+    arc.setAttribute('stroke-dashoffset', (PANJANG * (1 - f)).toFixed(2));
+  }
   const t = root.querySelector('[data-sudut]');
   if (t) t.textContent = `${Math.round(sudut)}°`;
 }

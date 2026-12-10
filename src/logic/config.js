@@ -5,8 +5,8 @@
 
 // Hitung repetisi (mirip firmware: histeresis REP_TARGET_DEG / REP_RETURN_DEG)
 export const REP = {
-  sudutKembali: 15,      // repetisi selesai kalau lutut balik di bawah sudut ini (= REP_RETURN_DEG di sketch)
-  sudutMulai: 30,        // gerakan dianggap mulai setelah lewat sudut ini
+  sudutKembali: 10,      // repetisi selesai kalau lutut balik di bawah sudut ini (= BATAS_LURUS di firmware)
+  sudutMulai: 15,        // gerakan dianggap mulai setelah lewat sudut ini (harus di bawah target terkecil, 30°)
   toleransiTarget: 3,    // dianggap capai target kalau puncak >= target - toleransi
   durasiMinMs: 1500,     // lebih cepat dari ini = "terlalu cepat", tidak dihitung
   skalaGauge: 130,       // gauge & bar riwayat pakai skala 0-130 derajat (dari desain)

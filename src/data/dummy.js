@@ -37,7 +37,7 @@ export const PASIEN = [
   { id: 'budi', nama: 'Pak Budi', operasi: 'TKR', minggu: 2, usia: 61, sisi: 'kiri', latihanTerakhir: '2026-11-22', kepatuhanMinggu: 1, nyeriTerakhir: 4, sudutTrend: 'naik', sudutMaks: 64, target: 70 },
   { id: 'sari', nama: 'Bu Sari', operasi: 'ACL', minggu: 5, usia: 34, sisi: 'kanan', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 4, nyeriTerakhir: 6, nyeriSebelumnya: 3, sudutTrend: 'naik', sudutMaks: 104, target: 110 },
   { id: 'agus', nama: 'Pak Agus', operasi: 'TKR', minggu: 3, usia: 58, sisi: 'kanan', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 5, nyeriTerakhir: 3, sudutTrend: 'turun', sudutMaks: 78, target: 90 },
-  { id: 'hendra', nama: 'Pak Hendra', operasi: 'ACL', minggu: 3, usia: 52, sisi: 'kanan', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 6, nyeriTerakhir: 2, sudutTrend: 'naik', sudutMaks: 92, target: 90, diagnosis: 'Pasca rekonstruksi ACL kanan' },
+  { id: 'hendra', nama: 'Pak Hendra', operasi: 'ACL', minggu: 3, usia: 52, sisi: 'kanan', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 6, nyeriTerakhir: 2, sudutTrend: 'naik', sudutMaks: 36, target: 35, diagnosis: 'Pasca rekonstruksi ACL kanan' },
   { id: 'rina', nama: 'Bu Rina', operasi: 'ACL', minggu: 6, usia: 29, sisi: 'kiri', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 7, nyeriTerakhir: 1, sudutTrend: 'naik', sudutMaks: 112, target: 120 },
   { id: 'dwi', nama: 'Pak Dwi', operasi: 'TKR', minggu: 4, usia: 66, sisi: 'kiri', latihanTerakhir: '2026-11-24', kepatuhanMinggu: 6, nyeriTerakhir: 2, sudutTrend: 'naik', sudutMaks: 88, target: 100 },
   { id: 'maya', nama: 'Bu Maya', operasi: 'ACL', minggu: 8, usia: 41, sisi: 'kanan', latihanTerakhir: '2026-11-25', kepatuhanMinggu: 7, nyeriTerakhir: 0, sudutTrend: 'naik', sudutMaks: 118, target: 120 },
@@ -47,9 +47,10 @@ export const PASIEN = [
 export const PASIEN_APP_ID = 'hendra';
 
 // Program awal Pak Hendra (sebelum fisioterapis menaikkan target).
+// Target heel slide 35°: fase awal pasca operasi, kata dosen sekitar 30-40° (10 Des 2026).
 export const PROGRAM_AWAL = {
   hendra: [
-    { latihan: 'heel_slide', set: 3, repetisi: 10, target: 90 },
+    { latihan: 'heel_slide', set: 3, repetisi: 10, target: 35 },
     { latihan: 'slr', set: 3, repetisi: 10, target: 0 },
     { latihan: 'sit_to_stand', set: 2, repetisi: 8, target: 90 },
   ],
@@ -57,10 +58,10 @@ export const PROGRAM_AWAL = {
 
 // Sudut lutut maksimal per sesi Pak Hendra, 12 s.d. 25 Nov (grafik Detail Pasien).
 export const RIWAYAT_SUDUT_HENDRA = [
-  ['2026-11-12', 48], ['2026-11-13', 52], ['2026-11-14', 55], ['2026-11-15', 60],
-  ['2026-11-16', 63], ['2026-11-17', 66], ['2026-11-18', 70], ['2026-11-19', 74],
-  ['2026-11-20', 76], ['2026-11-21', 80], ['2026-11-22', 82], ['2026-11-23', 86],
-  ['2026-11-24', 88], ['2026-11-25', 92],
+  ['2026-11-12', 18], ['2026-11-13', 20], ['2026-11-14', 21], ['2026-11-15', 23],
+  ['2026-11-16', 24], ['2026-11-17', 26], ['2026-11-18', 27], ['2026-11-19', 28],
+  ['2026-11-20', 30], ['2026-11-21', 31], ['2026-11-22', 32], ['2026-11-23', 34],
+  ['2026-11-24', 35], ['2026-11-25', 36],
 ].map(([tanggal, sudutMaks]) => ({ tanggal, sudutMaks }));
 
 // Kepatuhan 14 hari (true = latihan), 12 s.d. 25 Nov.

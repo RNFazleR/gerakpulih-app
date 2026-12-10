@@ -62,8 +62,8 @@ src/
 
 Semua sumber sensor punya bentuk yang sama (`connect`, `disconnect`, `calibrate`, `onSample`, `onStatus`), jadi layar tidak perlu diubah.
 
-- `src/sensor/protocol.js` fungsi `parseLine()`. Menerima format Serial Plotter dari kode uji (`paha:10.0,betis:77.3,lutut:67.3`) dan format ringkas (`a=67.3;r=6;b=80;ev=nyeri`). Kalau firmware ganti format, cukup ubah di sini.
-- `src/sensor/serialSensor.js` USB serial (Web Serial, Chrome desktop, 115200 baud). Kirim `p` otomatis biar firmware masuk mode plotter, kalibrasi kirim `c` dan nunggu baris `>> Kalibrasi selesai`. Ini paling cepat buat tes alat sekarang.
+- `src/sensor/protocol.js` fungsi `parseLine()`. Menerima baris status firmware GerakPulih (`Lutut: 42.0 deg | Target: 40 | ...`, 2× per detik), format Serial Plotter dari kode uji lama (`paha:10.0,betis:77.3,lutut:67.3`), dan format ringkas (`a=67.3;r=6;b=80;ev=nyeri`). Baris `>> NYERI ke-…` dari tombol nyeri alat jadi `ev=nyeri` (layar Lapor Nyeri terbuka), baris `IMU …: TIDAK TERDETEKSI` jadi pesan status. Kalau firmware ganti format, cukup ubah di sini.
+- `src/sensor/serialSensor.js` USB serial (Web Serial, Chrome desktop, 115200 baud, colok ke port UART/CH343 di YD-ESP32-23). Kalibrasi kirim `k` dan nunggu baris `>> Kalibrasi selesai`. Target program dikirim sebagai `t<derajat>` begitu data pertama masuk dan tiap alat di-reset, jadi LED/buzzer alat ikut target pasien (batas aman alat = target + 10°, alat cuma terima 20–120°). Selama alat masih kalibrasi, sudutnya tidak ditampilkan. Semua perintah diakhiri `\n`.
 - `src/sensor/bleSensor.js` Bluetooth LE (Web Bluetooth). Ini titik colok utama untuk versi akhir. UUID di `BLE_CONFIG` masih CONTOH (Nordic UART), samakan dengan firmware begitu BLE-nya dibuat.
 - `src/sensor/mockSensor.js` simulasi 20 Hz yang dipakai demo.
 - WebSocket belum dibuat. Kalau mau lewat WiFi, bikin `wsSensor.js` dengan pola yang sama dan daftarkan di `src/sensor/index.js`.
@@ -75,11 +75,14 @@ Pilih sumber lewat panel Demo di app pasien.
 - Semua pasien, riwayat, kepatuhan, dan nyeri di dashboard dummy. Data pasien selain Pak Hendra digenerate.
 - Belum ada backend atau login. "Terkirim ke fisioterapis" artinya disimpan di localStorage browser yang sama.
 - Cuma heel slide yang punya logika hitung. SLR dan sit-to-stand tampil di daftar tapi belum dihitung.
-- Ambang repetisi (mulai di atas 30°, selesai di bawah 15°, minimal 1,5 detik, toleransi 3° dari target) dan teks pita nyeri "sedang" (4 sampai 6) masih tebakan. Ubah di `src/logic/config.js`, cek ke dosen atau fisioterapis.
+- Target heel slide Pak Hendra 35° (riwayat 18° → 36°), sesuai masukan dosen 10 Des 2026: fase awal pasca operasi sekitar 30–40°. Alur demo fisioterapis menaikkan target jadi 40°. Pasien lain di dashboard masih pakai target lama (70–120°).
+- Ambang repetisi (mulai di atas 15°, selesai di bawah 10° seperti `BATAS_LURUS` firmware, minimal 1,5 detik, toleransi 3° dari target) dan teks pita nyeri "sedang" (4 sampai 6) masih tebakan. Ubah di `src/logic/config.js`, cek ke dosen atau fisioterapis.
 - Belum ada layar khusus "kalibrasi gagal". Status sensor putus sudah ada.
-- Target dari dashboard belum dikirim ke alat (`setTarget` di BLE sudah kirim `t=N`, tinggal firmware-nya).
+- Target dari dashboard sudah dikirim ke alat lewat USB (`t40`). Lewat BLE baru usulan (`t=N`), firmware-nya belum ada.
+- Repetisi masih dihitung dua kali: app (yang tampil di layar) dan firmware (cuma untuk pola LED alat). Ambangnya beda (app: mulai >15°, selesai <10°, minimal 1,5 detik; firmware: target − 3°, lurus <10°, tanpa batas waktu).
+- Gauge dianimasikan sepanjang jarak antar data, jadi 2 data per detik dari alat tetap terlihat mulus tapi telat sekitar setengah detik. Biar lebih responsif, ubah `tCetak >= 500` jadi `100` di firmware.
 - Firmware belum punya BLE. Sambung ulang otomatis (5 kali, jeda 3 detik) cuma untuk sumber Bluetooth.
-- Kalibrasi lewat USB: kalau 5 detik tidak ada balasan `>> Kalibrasi selesai`, dianggap berhasil (firmware sekarang belum selalu membalas, lihat RENCANA_SENSOR.md).
+- Kalibrasi lewat USB: kalau 5 detik tidak ada balasan `>> Kalibrasi selesai`, tetap dianggap berhasil. Ini kejadian kalau firmware terus mengulang kalibrasi ("Kaki bergerak, kalibrasi diulang"), misalnya karena IMU belum terbaca.
 
 ## Beda dari desain / rencana awal
 
@@ -95,7 +98,8 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ## Sudah dites
 
-- `tests/smoke.mjs`: 46 cek lulus.
+- `tests/smoke.mjs`: 62 cek lulus (termasuk parser format firmware dan sensor USB dengan port palsu).
+- Dengan alat asli (10 Des 2026, COM17): `t45` dan `t40` dibalas firmware, `k` memulai kalibrasi ulang, baris status terbaca. Alur lengkap di app lewat Web Serial belum dicoba karena pilihan port harus diklik sendiri di Chrome.
 - Di browser (Chrome, mode HP 375 px dan desktop): Pasang Alat dan kalibrasi, Sesi dengan hitungan otomatis dari simulasi, skenario terlalu cepat, istirahat antar set, lapor nyeri lalu lanjut, Ringkasan, Riwayat, Daftar Pasien, Detail, Atur Program, Program Tersimpan, banner program baru di Beranda, dan sinkron antar tab tanpa reload.
 - Setelah perbaikan UI/UX: Ringkasan setelah nyeri 7 (375 px), Atur Program di 768 px dan 1280 px (tidak geser ke samping, galat terbaca), fokus keyboard di tombol utama, panel demo (Tab berputar, Esc).
 - Belum: pembaca layar sungguhan (TalkBack/NVDA), HP Android asli, mode lanskap.

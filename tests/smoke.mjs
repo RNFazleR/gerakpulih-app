@@ -35,6 +35,56 @@ const b = parseLine('a=67.3;r=6;b=80;ev=nyeri');
 cek('format ringkas', b.lutut === 67.3 && b.rep === 6 && b.bat === 80 && b.ev === 'nyeri', JSON.stringify(b));
 cek('info kalibrasi', parseLine('>> Kalibrasi selesai').ev === 'kal-ok');
 cek('baris kosong / sampah', parseLine('') === null && parseLine('halo dunia') === null);
+const fw = parseLine('Lutut:   42.5 deg | Target:  40 | Maks:  50 | Rep: 3/10 | Kec:    12 deg/s | target tercapai');
+cek('format firmware GerakPulih', fw.lutut === 42.5 && fw.target === 40 && fw.maks === 50 && !fw.mentah, JSON.stringify(fw));
+cek('firmware: sudut saat kalibrasi ditandai mentah', parseLine('Lutut:  170.6 deg | Target:  40 | Maks:  50 | Rep: 0/10 | Kec:     0 deg/s | kalibrasi').mentah === true);
+cek('firmware: tombol nyeri', parseLine('>> NYERI ke-1 dilaporkan. Sesi dijeda.').ev === 'nyeri');
+cek('firmware: kalibrasi selesai', parseLine('>> Kalibrasi selesai. Offset = 172.2 deg. Kaki lurus = 0 deg.').ev === 'kal-ok');
+cek('firmware: baris nyala', parseLine('=== GerakPulih - alat rehab lutut pasca operasi (2 Jalur I2C) ===').ev === 'boot');
+const imu = parseLine('IMU paha (GPIO 8/9, 0x68): OK | IMU betis (GPIO 17/18, 0x68): TIDAK TERDETEKSI');
+cek('firmware: IMU tidak terdeteksi', imu.ev === 'imu-gagal' && imu.imu.join() === 'betis', JSON.stringify(imu));
+
+// ---------- sensor USB (port palsu) ----------
+console.log('sensor USB serial');
+{
+  const terkirim = [];
+  let dorong;
+  const port = {
+    readable: new ReadableStream({ start(c) { dorong = (s) => c.enqueue(new TextEncoder().encode(s)); } }),
+    writable: new WritableStream({ write(b) { terkirim.push(new TextDecoder().decode(b)); } }),
+    async open() {}, async close() {},
+  };
+  Object.defineProperty(g.navigator, 'serial', { value: { requestPort: async () => port }, configurable: true });
+  const { createSerialSensor } = await imp('src/sensor/serialSensor.js');
+  const s = createSerialSensor();
+  const sampel = [];
+  s.onSample((x) => sampel.push(x));
+  s.setTarget(45);
+  await s.connect();
+  const tunggu = () => new Promise((r) => setTimeout(r, 20));
+  dorong('=== GerakPulih ===\r\nIMU paha (GPIO 8/9, 0x68): OK | IMU betis (GPIO 17/18, 0x68): TIDAK TERDETEKSI\r\n');
+  await tunggu();
+  cek('USB: pesan IMU tidak terdeteksi', s.getStatus().message === 'IMU betis tidak terdeteksi, cek kabel', s.getStatus().message);
+  dorong('Lutut:  170.6 deg | Target:  40 | Maks:  50 | Rep: 0/10 | Kec:     0 deg/s | kalibrasi\r\n');
+  await tunggu();
+  cek('USB: sudut mentah tidak dikirim ke layar', sampel.length === 0);
+  cek('USB: target program dikirim ke alat', terkirim.includes('t45\n'), JSON.stringify(terkirim));
+  dorong('>> Kalibrasi selesai. Offset = 1.0 deg.\r\nLutut:   12.0 deg | Target:  45 | Maks:  55 | Rep: 0/10 | Kec:     0 deg/s | latihan\r\n');
+  await tunggu();
+  cek('USB: sudut latihan masuk', sampel.at(-1)?.lutut === 12 && s.getStatus().calibrated);
+  const kal = s.calibrate();
+  await tunggu();
+  cek('USB: kalibrasi kirim k', terkirim.includes('k\n'), JSON.stringify(terkirim));
+  dorong('>> Kalibrasi selesai. Offset = 0.5 deg.\r\n');
+  cek('USB: kalibrasi menunggu balasan alat', (await kal).ok === true);
+  dorong('>> NYERI ke-1 dilaporkan. Sesi dijeda.\r\n');
+  await tunggu();
+  cek('USB: tombol nyeri di alat diteruskan', sampel.at(-1)?.ev === 'nyeri');
+  s.setTarget(50);
+  await tunggu();
+  cek('USB: ganti target langsung dikirim', terkirim.includes('t50\n'));
+  await s.disconnect();
+}
 
 // ---------- penghitung repetisi ----------
 console.log('penghitung repetisi');
@@ -56,6 +106,16 @@ let t = 0;
 for (let i = 0; i < 10; i++) { gerak(rc, 93, 4000, t); t += 5000; }
 cek('10 gerakan normal = 10 repetisi', rc.count === 10, `count=${rc.count}`);
 cek('sudut maks tercatat', Math.round(rc.maxSesi) === 93, `max=${rc.maxSesi}`);
+{
+  // target pasca operasi 35°, data alat 2x per detik
+  const rk = createRepCounter({ target: 35 });
+  const jalur = [1, 9, 18, 27, 34, 38, 30, 19, 8, 2];
+  const evs = jalur.map((v, i) => rk.push(v, i * 500)?.type).filter(Boolean);
+  cek('target 35° dengan data 2 Hz = 1 repetisi', rk.count === 1 && evs.includes('target'), evs.join());
+  const rd = createRepCounter({ target: 35 });
+  [1, 12, 20, 24, 20, 12, 3].forEach((v, i) => rd.push(v, i * 500));
+  cek('puncak 24° di target 35° = kurang dalam', rd.count === 0);
+}
 const evCepat = gerak(rc, 93, 900, t); t += 2000;
 cek('terlalu cepat tidak dihitung', evCepat.includes('terlalu-cepat') && rc.count === 10, evCepat.join());
 const evDangkal = gerak(rc, 70, 4000, t);
@@ -79,10 +139,10 @@ cek('alasan Budi "3 hari tidak latihan"', list[0].alasan === '3 hari tidak latih
 // ---------- simpan program ----------
 console.log('simpan program');
 const prog = data.getProgram('hendra').map((x) => ({ ...x }));
-prog[0].target = 100;
+prog[0].target = 40;
 const { perubahan } = data.simpanProgram('hendra', prog);
-cek('target heel slide jadi 100', data.getProgram('hendra')[0].target === 100);
-cek('teks banner', data.teksPerubahan(perubahan) === 'Target heel slide naik dari 90° ke 100°.', data.teksPerubahan(perubahan));
+cek('target heel slide jadi 40', data.getProgram('hendra')[0].target === 40);
+cek('teks banner', data.teksPerubahan(perubahan) === 'Target heel slide naik dari 35° ke 40°.', data.teksPerubahan(perubahan));
 cek('banner program baru belum dilihat', store.getState().programBaru.hendra?.dilihat === false);
 cek('Pak Hendra jadi sesuai program setelah target naik', data.getPasien('hendra').status === 'sesuai');
 
@@ -100,8 +160,8 @@ await sensor.pakai('mock');
 
 let el = div(); const offB = beranda(el);
 cek('Beranda: sapaan', el.textContent.includes('Halo, Pak Hendra'));
-cek('Beranda: banner program baru', el.textContent.includes('Target heel slide naik dari 90° ke 100°'));
-cek('Beranda: target 100° di daftar', el.textContent.includes('3 × 10') && el.textContent.includes('target 100°'));
+cek('Beranda: banner program baru', el.textContent.includes('Target heel slide naik dari 35° ke 40°'));
+cek('Beranda: target 40° di daftar', el.textContent.includes('3 × 10') && el.textContent.includes('target 40°'));
 offB?.();
 
 el = div(); const offP = pasang(el);
