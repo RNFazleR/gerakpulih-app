@@ -10,7 +10,7 @@ Versi online: **https://rnfazler.github.io/gerakpulih-app/** (app pasien di `/pa
 
 ## Cara jalanin
 
-Butuh Node.js 18 ke atas. Semua perintah dijalankan dari folder `gerakpulih-app/`.
+Butuh Node.js 18 ke atas (untuk `npm test` perlu Node 22.15 ke atas karena jsdom). Semua perintah dijalankan dari folder `gerakpulih-app/`.
 
 ```
 cd gerakpulih-app
