@@ -4,6 +4,10 @@ App pasien (HP) dan dashboard fisioterapis untuk FP HMI GerakPulih. Dibangun dar
 
 Stack: Vite 6 + Tailwind 3 + JavaScript biasa (tanpa framework). Font Inter dan Material Symbols disimpan lokal, jadi bisa demo tanpa internet.
 
+## Coba langsung (tanpa install)
+
+Versi online: **https://rnfazler.github.io/gerakpulih-app/** (app pasien di `/pasien/`, dashboard di `/dashboard/`). Dipasang otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada push ke `main`, setelah tes lulus. Karena https, USB Serial dan Bluetooth dari Chrome juga jalan di sini. Datanya sama dengan app lain (Firestore yang sama).
+
 ## Cara jalanin
 
 Butuh Node.js 18 ke atas. Semua perintah dijalankan dari folder `gerakpulih-app/`.
