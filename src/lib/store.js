@@ -15,6 +15,7 @@ const kosong = () => ({
   programBaru: {},        // { pasienId: { waktu, perubahan: [...], dilihat } } -> banner di app pasien
   sesi: [],               // sesi yang diselesaikan di app pasien
   nyeri: [],              // laporan nyeri dari app pasien
+  nyeriDilihat: {},       // { pasienId: id laporan nyeri tinggi terakhir yang sudah dibuka fisioterapis }
 });
 
 function baca() {

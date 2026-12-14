@@ -1,10 +1,10 @@
 // Detail Pasien (T20, T21): saran sistem, tren sudut 14 hari, kalender kepatuhan, log nyeri.
 import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, toast } from '../../components/dashboard.js';
 import { esc, fmtTgl } from '../../lib/util.js';
-import { saranSistem } from '../../logic/rules.js';
-import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList } from '../../data/pasienData.js';
+import { saranSistem, kapan } from '../../logic/rules.js';
+import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat } from '../../data/pasienData.js';
 import { LATIHAN } from '../../data/dummy.js';
-import { subscribe } from '../../lib/store.js';
+import { subscribe, hariIni } from '../../lib/store.js';
 
 const SESI_IKON = {
   0: { ikon: 'close', cls: 'bg-surface-container-low text-outline', label: 'terlewat' },
@@ -34,7 +34,23 @@ export function detail(el, { id }) {
         <span class="text-outline text-xs">·</span><span class="text-d-body-md text-on-surface-variant">${n.latihan ? esc(LATIHAN[n.latihan].nama) : 'Di luar sesi'}</span></div>
       ${badgeNyeri(n.skala)}</div>`).join('') || '<p class="text-d-body-md text-on-surface-variant py-4">Belum ada laporan nyeri.</p>';
 
-    const kenaikan = riwayat.at(-1).sudutMaks - riwayat[0].sudutMaks;
+    const wajar = riwayat.filter((r) => !r.meragukan);
+    const kenaikan = wajar.length ? wajar.at(-1).sudutMaks - wajar[0].sudutMaks : 0;
+    const ragu = riwayat.filter((r) => r.meragukan);
+    const catatanRagu = ragu.length
+      ? `<p class="flex items-start gap-2 rounded-lg bg-surface-container-low px-4 py-3 text-d-body-md text-on-surface">${ikon('help', 'text-[20px] text-on-surface-variant mt-0.5')}
+          <span><b>Perlu dicek:</b> ${ragu.map((r) => `${r.sudutMaks}° (${esc(fmtTgl(r.tanggal))})`).join(', ')} di luar rentang wajar atau loncat terlalu jauh dari sesi sebelumnya. Kemungkinan alat bergeser atau kalibrasi salah. Titik abu-abu ini tidak dipakai untuk status, saran, dan kenaikan total.</span></p>`
+      : '';
+
+    const nt = p.nyeriTinggi;
+    const peringatanNyeri = nt
+      ? `<section class="rounded-xl border-2 border-st-red-line bg-st-red-bg px-6 py-4 flex items-start gap-3" role="alert">
+          ${ikon('warning', 'text-st-red text-[24px] mt-0.5')}
+          <p class="text-d-body-lg text-on-surface"><b class="text-st-red">Laporan nyeri tinggi ${nt.skala}/10</b>
+            · ${esc(kapan(nt.tanggal, hariIni()))}${nt.waktu ? ` pukul ${esc(nt.waktu)}` : ''} · ${nt.latihan ? esc(LATIHAN[nt.latihan].nama) : 'di luar sesi'}${nt.set ? ` (set ${nt.set})` : ''}.
+            Di aplikasinya pasien diminta berhenti dan diberi tahu bahwa fisioterapis akan mendapat kabar.</p>
+        </section>`
+      : '';
 
     el.innerHTML = `${topbar()}
       <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
@@ -49,9 +65,10 @@ export function detail(el, { id }) {
             <a href="#/pasien/${esc(id)}/program" class="h-[52px] px-5 rounded-[10px] bg-primary-container hover:bg-primary text-white text-d-label-lg font-semibold inline-flex items-center gap-2">${ikon('tune', 'text-[20px]')}Atur program</a>
           </div>
         </div>
+        ${peringatanNyeri}
         <section class="bg-st-blue-bg rounded-xl px-6 py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
           <div class="flex items-start gap-3 flex-1">${ikon('auto_awesome', 'text-st-blue text-[22px] mt-0.5')}
-            <p class="text-d-body-lg text-on-surface"><span class="text-st-blue font-semibold">Saran sistem</span> · ${esc(saranSistem(p, riwayat, kepatuhan))}</p></div>
+            <p class="text-d-body-lg text-on-surface"><span class="text-st-blue font-semibold">Saran sistem</span> · ${esc(saranSistem(p, riwayat, kepatuhan, hariIni()))}</p></div>
           <span class="text-d-body-md text-on-surface-variant shrink-0">Keputusan tetap di tangan fisioterapis</span>
         </section>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -62,6 +79,7 @@ export function detail(el, { id }) {
             <div class="flex flex-wrap items-center justify-between gap-2 text-d-caption text-on-surface-variant">
               <span>* Diukur sensor gerak tiap sesi mandiri di rumah.</span>
               <span class="font-medium text-primary-container">Kenaikan total: ${kenaikan >= 0 ? '+' : ''}${kenaikan}°</span></div>
+            ${catatanRagu}
           </section>
           <div class="lg:col-span-5 flex flex-col gap-6">
             <section class="bg-white rounded-xl p-6">
@@ -82,6 +100,9 @@ export function detail(el, { id }) {
           </div>
         </div>
       </div></main>`;
+
+    // Fisioterapis sudah membuka laporan ini -> tanda "Laporan baru" di daftar hilang.
+    if (p.nyeriBaru) tandaiNyeriDilihat(id);
   }
 
   el.addEventListener('click', (e) => {

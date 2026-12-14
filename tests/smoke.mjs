@@ -275,6 +275,59 @@ cek('Atur Program: tersimpan', data.getProgram('hendra')[0].set === 4);
 el = div(); tersimpan(el, { id: 'hendra' });
 cek('Program Tersimpan: pesan', el.textContent.includes('Program tersimpan dan dikirim'));
 
+// ---------- review fisioterapis: nyeri tinggi, sudut per latihan, data tidak wajar ----------
+console.log('review fisioterapis');
+{
+  const { tambahHari } = await imp('src/lib/util.js');
+  const hari = store.hariIni();
+
+  store.resetDemo();
+  data.simpanNyeri({ latihan: 'heel_slide', skala: 10, waktu: '20.45', tanggal: tambahHari(hari, -2) });
+  data.simpanNyeri({ latihan: 'heel_slide', skala: 8, waktu: '16.25' });
+  let h = data.getPasien('hendra');
+  cek('nyeri 10 lalu 8 (turun) tetap Perlu dihubungi', h.status === 'hubungi' && h.alasan === 'Nyeri tinggi 8/10 hari ini', h.alasan);
+  const ny = data.getNyeriList('hendra');
+  cek('log nyeri urut terbaru dulu', ny[0].skala === 8 && ny.every((n, i) => i === 0 || ny[i - 1].tanggal >= n.tanggal), ny.map((n) => n.tanggal).join());
+
+  el = div(); let off = daftar(el);
+  cek('Daftar: tanda "Laporan baru" di Pak Hendra', el.querySelector('tr[data-id="hendra"]').textContent.includes('Laporan baru'));
+  off?.();
+  el = div(); off = detail(el, { id: 'hendra' });
+  cek('Detail: peringatan nyeri tinggi', el.textContent.includes('Laporan nyeri tinggi 8/10') && el.textContent.includes('16.25'));
+  cek('Detail: saran menyebut nyeri dulu', el.textContent.includes('Pasien melaporkan nyeri 8/10'));
+  off?.();
+  el = div(); off = daftar(el);
+  cek('Daftar: tanda hilang setelah Detail dibuka', !el.querySelector('tr[data-id="hendra"]').textContent.includes('Laporan baru'));
+  off?.();
+
+  store.resetDemo();
+  data.simpanNyeri({ latihan: 'heel_slide', skala: 9, tanggal: tambahHari(hari, -5) });
+  cek('nyeri tinggi 5 hari lalu tidak lagi memicu status', data.getPasien('hendra').status !== 'hubungi');
+
+  store.resetDemo();
+  data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 37, dihentikan: true, nyeri: 5 });
+  h = data.getPasien('hendra');
+  cek('sesi dihentikan karena nyeri -> Perhatian', h.status === 'perhatian' && h.alasan === 'Sesi dihentikan karena nyeri hari ini', h.alasan);
+
+  store.resetDemo();
+  data.simpanSesi({ latihan: 'sit_to_stand', sudutMaks: 95 });
+  cek('sudut sit-to-stand tidak masuk grafik heel slide', data.getRiwayatSudut('hendra').every((r) => r.sudutMaks !== 95));
+  cek('sudut sit-to-stand tersimpan di riwayatnya sendiri', data.getRiwayatSudut('hendra', 'sit_to_stand').at(-1)?.sudutMaks === 95);
+  cek('sit-to-stand tetap dihitung latihan hari ini', data.getPasien('hendra').latihanTerakhir === hari);
+
+  store.resetDemo();
+  data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 162 });
+  const riw = data.getRiwayatSudut('hendra');
+  h = data.getPasien('hendra');
+  cek('162° ditandai meragukan', riw.at(-1).meragukan === true && riw.slice(0, -1).every((r) => !r.meragukan));
+  cek('status pakai sudut wajar terakhir', h.sudutMaks === 36 && h.status === 'perhatian' && h.alasan === 'Data sudut perlu dicek', `${h.sudutMaks} ${h.alasan}`);
+  el = div(); off = detail(el, { id: 'hendra' });
+  cek('Detail: catatan "Perlu dicek" + titik abu-abu', el.textContent.includes('Perlu dicek:') && el.querySelector('svg').textContent.includes('162°?'));
+  cek("Detail: kenaikan total tanpa titik meragukan", el.textContent.includes("Kenaikan total: +16°"), el.textContent.match(/Kenaikan total: [^*]{0,8}/)?.[0]);
+  off?.();
+  store.resetDemo();
+}
+
 // ---------- sinkron online (server Firestore palsu) ----------
 console.log('sinkron online');
 {

@@ -8,8 +8,9 @@ import {
   RIWAYAT_SUDUT_HENDRA, KEPATUHAN_HENDRA, NYERI_HENDRA,
 } from './dummy.js';
 import { getState, update, hariIni } from '../lib/store.js';
-import { tambahHari, isoTgl, fmtJam, clamp } from '../lib/util.js';
+import { tambahHari, isoTgl, fmtJam, clamp, selisihHari } from '../lib/util.js';
 import { hitungStatus } from '../logic/rules.js';
+import { STATUS, DATA_SUDUT } from '../logic/config.js';
 
 // ---------- angka acak yang selalu sama per pasien ----------
 function acak(seedText) {
@@ -95,7 +96,7 @@ export function simpanNyeri(laporan) {
 
 const sesiPasien = (id) => getState().sesi.filter((x) => x.pasien === id);
 
-// ---------- riwayat sudut maksimal ----------
+// ---------- riwayat sudut maksimal (per latihan) ----------
 function riwayatGenerate(p) {
   const r = acak(p.id);
   const hari = getKepatuhan(p.id).filter((k) => k.sesi > 0).map((k) => k.tanggal);
@@ -109,17 +110,36 @@ function riwayatGenerate(p) {
   });
 }
 
-/** Sudut lutut maksimal per hari (urut lama -> baru). Sesi hari ini ikut masuk. */
-export function getRiwayatSudut(id) {
-  if (id !== PASIEN_APP_ID) return riwayatGenerate(getPasienDasar(id));
-  const list = RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x }));
+/**
+ * Tandai titik yang tidak wajar (di luar rentang, atau loncat jauh dari sesi wajar sebelumnya).
+ * Titik meragukan tetap dikembalikan (biar kelihatan di grafik) tapi dengan meragukan: true.
+ */
+export function tandaiMeragukan(list) {
+  let wajarTerakhir = null;
+  return list.map((x) => {
+    const v = x.sudutMaks;
+    const meragukan = v < DATA_SUDUT.min || v > DATA_SUDUT.max
+      || (wajarTerakhir !== null && Math.abs(v - wajarTerakhir) > DATA_SUDUT.loncatanMaks);
+    if (!meragukan) wajarTerakhir = v;
+    return { ...x, meragukan };
+  });
+}
+
+/**
+ * Sudut maksimal per hari untuk SATU latihan (urut lama -> baru), default heel slide.
+ * Sudut latihan lain tidak dicampur (sit-to-stand ~90° bukan tekukan heel slide).
+ * Data dummy lama semuanya heel slide. Tiap titik punya meragukan: true/false.
+ */
+export function getRiwayatSudut(id, latihan = 'heel_slide') {
+  if (id !== PASIEN_APP_ID) return tandaiMeragukan(latihan === 'heel_slide' ? riwayatGenerate(getPasienDasar(id)) : []);
+  const list = latihan === 'heel_slide' ? RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x })) : [];
   for (const s of sesiPasien(id)) {
-    if (typeof s.sudutMaks !== 'number') continue;
+    if (typeof s.sudutMaks !== 'number' || (s.latihan ?? 'heel_slide') !== latihan) continue;
     const ada = list.find((x) => x.tanggal === s.tanggal);
     if (ada) ada.sudutMaks = Math.max(ada.sudutMaks, s.sudutMaks);
     else list.push({ tanggal: s.tanggal, sudutMaks: s.sudutMaks });
   }
-  return list.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
+  return tandaiMeragukan(list.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1)));
 }
 
 // ---------- kepatuhan (jumlah sesi per hari) ----------
@@ -156,8 +176,38 @@ export function getNyeriList(id) {
     const latihan = ['heel_slide', 'sit_to_stand', 'heel_slide'];
     return hari.slice(0, 3).map((tanggal, i) => ({ tanggal, latihan: latihan[i], skala: skala[i] }));
   }
+  // Gabung laporan dari app + data lama, urut tanggal & jam (terbaru di atas).
+  // Jam sama: yang dikirim belakangan di atas (dariApp sudah dibalik, sort-nya stabil).
   const dariApp = getState().nyeri.filter((n) => n.pasien === id).slice().reverse();
-  return [...dariApp, ...NYERI_HENDRA];
+  const kunci = (n) => `${n.tanggal} ${n.waktu ?? ''}`;
+  return [...dariApp, ...NYERI_HENDRA].sort((a, b) => kunci(b).localeCompare(kunci(a)));
+}
+
+const namaLatihan = (id) => (id && LATIHAN[id] ? LATIHAN[id].nama.toLowerCase() : null);
+const masihBaru = (tanggal) => selisihHari(tanggal, hariIni()) < STATUS.hariNyeriTinggi;
+
+/** Laporan nyeri tinggi terbaru dalam beberapa hari terakhir (atau null). */
+export function getNyeriTinggi(id) {
+  const n = getNyeriList(id).find((x) => x.skala >= STATUS.nyeriHubungi && masihBaru(x.tanggal));
+  return n ? { ...n, namaLatihan: namaLatihan(n.latihan) } : null;
+}
+
+/** Laporan nyeri tinggi yang belum dibuka fisioterapis di Detail Pasien. */
+export function adaNyeriBaru(id) {
+  const n = getNyeriTinggi(id);
+  return !!n?.id && getState().nyeriDilihat?.[id] !== n.id;
+}
+
+export function tandaiNyeriDilihat(id) {
+  const n = getNyeriTinggi(id);
+  if (!n?.id || getState().nyeriDilihat?.[id] === n.id) return;
+  update((s) => { s.nyeriDilihat = { ...(s.nyeriDilihat || {}), [id]: n.id }; });
+}
+
+/** Sesi yang dihentikan karena nyeri dalam beberapa hari terakhir (atau null). */
+function getSesiDihentikan(id) {
+  const s = sesiPasien(id).filter((x) => x.dihentikan && typeof x.nyeri === 'number' && masihBaru(x.tanggal)).at(-1);
+  return s ? { tanggal: s.tanggal, nyeri: s.nyeri, namaLatihan: namaLatihan(s.latihan) } : null;
 }
 
 // ---------- daftar pasien untuk dashboard ----------
@@ -165,10 +215,14 @@ function lengkapi(p) {
   const out = { ...p };
   if (p.id === PASIEN_APP_ID) {
     const riw = getRiwayatSudut(p.id);
-    const last = riw.at(-1), prev = riw.at(-2);
+    const wajar = riw.filter((x) => !x.meragukan);
+    const last = wajar.at(-1), prev = wajar.at(-2);
     const nyeri = getNyeriList(p.id);
-    out.latihanTerakhir = last.tanggal;
+    // Latihan terakhir = sesi apa pun (bukan cuma heel slide).
+    out.latihanTerakhir = [riw.at(-1)?.tanggal, ...sesiPasien(p.id).map((x) => x.tanggal)].filter(Boolean).sort().at(-1);
     out.sudutMaks = last.sudutMaks;
+    out.sudutMeragukan = !!riw.at(-1)?.meragukan;
+    out.sesiDihentikan = getSesiDihentikan(p.id);
     out.sudutTrend = prev && last.sudutMaks < prev.sudutMaks ? 'turun' : 'naik';
     out.nyeriTerakhir = nyeri[0]?.skala ?? p.nyeriTerakhir;
     out.nyeriSebelumnya = nyeri[1]?.skala;
@@ -176,6 +230,8 @@ function lengkapi(p) {
   }
   const heel = getProgram(p.id).find((x) => x.latihan === 'heel_slide');
   if (heel) out.target = heel.target;
+  out.nyeriTinggi = getNyeriTinggi(p.id);
+  out.nyeriBaru = adaNyeriBaru(p.id);
   return { ...out, ...hitungStatus(out, hariIni()) };
 }
 

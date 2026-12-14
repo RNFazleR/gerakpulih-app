@@ -34,14 +34,19 @@ export function badgeNyeri(skala) {
   return `<span class="px-3 py-1 rounded-full ${w.bg} ${w.fg} font-semibold text-sm whitespace-nowrap">${skala} / 10</span>`;
 }
 
-/** Grafik garis sudut maksimal per sesi, dengan garis target putus-putus. */
+/**
+ * Grafik garis sudut maksimal per sesi, dengan garis target putus-putus.
+ * Titik meragukan (d.meragukan) digambar abu-abu bergaris, tidak ikut garis & skala,
+ * dan ditempel di tepi atas/bawah kalau nilainya di luar skala.
+ */
 export function grafikSudut(data, target) {
   const W = 760, H = 330, L = 64, R = 30, T = 30, B = 46;
-  const nilai = data.map((d) => d.sudutMaks);
+  const wajar = data.filter((d) => !d.meragukan);
+  const nilai = wajar.map((d) => d.sudutMaks);
   const lo = Math.floor((Math.min(...nilai, target) - 8) / 20) * 20;
   const hi = Math.ceil((Math.max(...nilai, target) + 8) / 20) * 20;
   const x = (i) => L + (data.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (data.length - 1));
-  const y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
+  const y = (v) => T + ((hi - Math.min(hi, Math.max(lo, v))) * (H - T - B)) / (hi - lo);
 
   let grid = '';
   for (let v = lo; v <= hi; v += 20) {
@@ -49,20 +54,36 @@ export function grafikSudut(data, target) {
   }
   const idxLabel = [...new Set([0, Math.floor((data.length - 1) / 2), data.length - 1])];
   const xLabel = idxLabel.map((i) => `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#6e7977">${fmtTgl(data[i].tanggal)}</text>`).join('');
-  const garis = data.map((d, i) => `${i ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(d.sudutMaks).toFixed(1)}`).join(' ');
+  const titikWajar = data.map((d, i) => ({ d, i })).filter(({ d }) => !d.meragukan);
+  const garis = titikWajar.map(({ d, i }, k) => `${k ? 'L' : 'M'} ${x(i).toFixed(1)} ${y(d.sudutMaks).toFixed(1)}`).join(' ');
+  const iAkhir = titikWajar.at(-1)?.i;
   const titik = data.map((d, i) => {
-    const akhir = i === data.length - 1;
-    return `<circle cx="${x(i).toFixed(1)}" cy="${y(d.sudutMaks).toFixed(1)}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}°</title></circle>`;
+    const cx = x(i).toFixed(1), cy = y(d.sudutMaks).toFixed(1);
+    if (d.meragukan) {
+      const atas = d.sudutMaks > hi;
+      return `<g><circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="#8A94A0" stroke-width="2" stroke-dasharray="3 2"/>
+        <text x="${cx}" y="${atas ? Number(cy) + 26 : Number(cy) - 12}" text-anchor="middle" font-size="13" font-weight="600" fill="#5b6670">${d.sudutMaks}°?</text>
+        <title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}° — tidak wajar, perlu dicek</title></g>`;
+    }
+    const akhir = i === iAkhir;
+    return `<circle cx="${cx}" cy="${cy}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}°</title></circle>`;
   }).join('');
-  const last = data.at(-1), lx = x(data.length - 1), ly = y(last.sudutMaks);
+  const last = data[iAkhir];
+  const badge = last
+    ? `<rect x="${x(iAkhir) - 27}" y="${y(last.sudutMaks) - 44}" width="54" height="28" rx="6" fill="#0f766e"/><text x="${x(iAkhir)}" y="${y(last.sudutMaks) - 24}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${last.sudutMaks}°</text>`
+    : '';
+  const ragu = data.length - wajar.length;
   const ty = y(target);
-  return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="Grafik sudut lutut maksimal ${data.length} sesi, dari ${data[0].sudutMaks} ke ${last.sudutMaks} derajat, target ${target} derajat">
+  const label = wajar.length
+    ? `Grafik sudut lutut maksimal ${data.length} sesi, dari ${wajar[0].sudutMaks} ke ${last.sudutMaks} derajat, target ${target} derajat${ragu ? `, ${ragu} titik tidak wajar ditandai abu-abu` : ''}`
+    : `Grafik sudut lutut maksimal, semua ${data.length} titik tidak wajar`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="${label}">
     ${grid}
     <line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="#005c55" stroke-width="2" stroke-dasharray="7 6"/>
     <rect x="${L + 14}" y="${ty - 25}" width="96" height="24" rx="5" fill="#e7f5ec"/><text x="${L + 62}" y="${ty - 8}" text-anchor="middle" font-size="15" font-weight="600" fill="#005c55">Target ${target}°</text>
     <path d="${garis}" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     ${titik}
-    <rect x="${lx - 27}" y="${ly - 44}" width="54" height="28" rx="6" fill="#0f766e"/><text x="${lx}" y="${ly - 24}" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">${last.sudutMaks}°</text>
+    ${badge}
     ${xLabel}
   </svg>`;
 }

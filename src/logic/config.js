@@ -23,8 +23,18 @@ export const pitaNyeri = (skala) => NYERI.find((p) => skala <= p.max);
 
 // Aturan status di dashboard ("saran sistem" = aturan sederhana, tanpa AI)
 export const STATUS = {
+  nyeriHubungi: 7,            // ada laporan nyeri >= ini -> Perlu dihubungi (walau lebih rendah dari laporan sebelumnya)
+  hariNyeriTinggi: 3,         // ... kalau laporannya dalam 3 hari terakhir (hari ini, kemarin, lusa kemarin)
   hariTanpaLatihanMaks: 3,   // >= ini -> Perlu dihubungi
   nyeriPerhatian: 5,          // nyeri terakhir >= ini dan naik -> Perhatian
   kepatuhanMinSiapNaik: 5,    // dari 7 hari
   nyeriMaksSiapNaik: 3,
+};
+
+// Cek kewajaran sudut lutut dari alat. Nilai di luar ini kemungkinan alat bergeser / kalibrasi salah:
+// ditandai "perlu dicek" dan TIDAK dipakai untuk status, saran, dan kenaikan total.
+export const DATA_SUDUT = {
+  min: 0,                     // derajat
+  max: 150,                   // tekukan lutut di atas ini tidak masuk akal untuk pasien pasca operasi
+  loncatanMaks: 25,           // naik/turun lebih dari ini dibanding sesi wajar sebelumnya = mencurigakan
 };

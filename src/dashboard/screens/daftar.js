@@ -24,7 +24,8 @@ export function daftar(el) {
     return `<tr data-id="${esc(p.id)}" tabindex="0" role="link" aria-label="Lihat detail ${esc(p.nama)}"
       class="h-[72px] border-b border-surface-container-high cursor-pointer hover:bg-primary-fixed/30 focus:bg-primary-fixed/30 transition-colors">
       <td class="pl-6 pr-4">${badgeStatus(p.status)}</td>
-      <td class="px-4 whitespace-nowrap"><div class="text-d-title-md text-on-surface">${esc(p.nama)}</div>
+      <td class="px-4 whitespace-nowrap"><div class="flex items-center gap-2"><span class="text-d-title-md text-on-surface">${esc(p.nama)}</span>${p.nyeriBaru
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-st-red text-white text-[13px] font-semibold">${ikon('notifications', 'text-[14px]')}Laporan baru</span>` : ''}</div>
         <div class="text-d-caption text-on-surface-variant">${esc(p.operasi)} · minggu ${p.minggu}</div></td>
       <td class="px-4">${alasan}</td>
       <td class="px-4 whitespace-nowrap text-d-body-md">${p.latihanTerakhir === hariIni() ? 'Hari ini' : esc(fmtTgl(p.latihanTerakhir))}</td>

@@ -14,7 +14,7 @@ export function ringkasan(el) {
   if (!s || !s.selesai) { location.replace('#/beranda'); return undefined; }
 
   // Ambil pembanding "kemarin" SEBELUM sesi ini disimpan.
-  const kemarin = getRiwayatSudut(PASIEN_APP_ID).filter((x) => x.tanggal < hariIni()).at(-1);
+  const kemarin = getRiwayatSudut(PASIEN_APP_ID, s.latihan).filter((x) => x.tanggal < hariIni() && !x.meragukan).at(-1);
   const sudutMaks = Math.round(s.counter.maxSesi);
   const repTotal = totalRepetisi(s);
   const repTarget = s.setTotal * s.repetisi;
