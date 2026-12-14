@@ -7,9 +7,11 @@
 // ============================================================
 import { firebaseConfig } from '../data/firebaseConfig.js';
 
-// globalThis.GERAKPULIH_OFFLINE = true (dipasang tests/smoke.mjs) mematikan sinkron, supaya tes
-// tidak pernah menyentuh database asli.
-export const cloudAktif = () => !globalThis.GERAKPULIH_OFFLINE && Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+// Sinkron dimatikan supaya tes tidak pernah menyentuh database asli, kalau:
+// - globalThis.GERAKPULIH_OFFLINE = true (dipasang tests/smoke.mjs), atau
+// - build/dev dengan VITE_OFFLINE=1 (dipakai untuk tes TestSprite, lihat npm run build:offline).
+const offline = () => globalThis.GERAKPULIH_OFFLINE || import.meta.env?.VITE_OFFLINE === '1';
+export const cloudAktif = () => !offline() && Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
 export async function mulaiCloud({ kosong, terimaRemote, pasangSinkron, setStatus }) {
   const { initializeApp } = await import('firebase/app');

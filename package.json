@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:offline": "vite build --mode offline --outDir .testsprite-build",
+    "preview:offline": "vite preview --outDir .testsprite-build --port 4173 --strictPort",
     "preview": "vite preview",
     "test": "node tests/smoke.mjs ."
   },
