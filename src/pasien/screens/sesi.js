@@ -121,11 +121,13 @@ export function sesi(el) {
         if (ev.count >= s.repetisi) selesaiSet();
         break;
       case 'terlalu-cepat':
+        s.terlaluCepat += 1;
         getar([80, 80, 80]);
         setPesan({ nada: 'amber', ikonNama: 'speed', judul: 'Terlalu cepat', sub: 'Gerakkan lebih pelan, sekitar 2 detik naik. Repetisi ini tidak dihitung.' });
         ucapkan('Terlalu cepat. Pelan-pelan saja.');
         break;
       case 'kurang-dalam':
+        s.kurangDalam += 1;
         setPesan({ nada: 'amber', ikonNama: 'info', judul: 'Kurang dalam', sub: `Puncak ${Math.round(ev.puncak)}°, tekuk sampai ${s.target}°. Repetisi ini tidak dihitung.` });
         ucapkan('Tekuk sedikit lagi.');
         break;

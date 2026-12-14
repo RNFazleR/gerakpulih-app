@@ -17,11 +17,13 @@ import { REP } from './config.js';
 export function createRepCounter({ target = 90 } = {}) {
   let fase = 'diam';
   let mulaiT = 0, puncak = 0, sudahCapai = false;
-  let count = 0, maxSesi = 0;
+  let count = 0, maxSesi = 0, minSesi = Infinity;
 
   return {
     get count() { return count; },
     get maxSesi() { return maxSesi; },
+    /** Sudut terkecil sepanjang sesi = kaki paling lurus (0° = lurus penuh, relatif ke posisi kalibrasi). */
+    get minSesi() { return minSesi; },
     setTarget(t) { target = t; },
     /** Mulai set baru (maxSesi tetap). */
     reset() { count = 0; fase = 'diam'; puncak = 0; sudahCapai = false; },
@@ -33,6 +35,7 @@ export function createRepCounter({ target = 90 } = {}) {
     },
     push(sudut, t = Date.now()) {
       if (sudut > maxSesi) maxSesi = sudut;
+      if (sudut < minSesi) minSesi = sudut;
       if (fase === 'diam') {
         if (sudut > REP.sudutMulai) {
           fase = 'gerak'; mulaiT = t; puncak = sudut; sudahCapai = false;

@@ -141,17 +141,62 @@ export function tandaiMeragukan(list) {
  * Data dummy lama semuanya heel slide. Tiap titik punya meragukan: true/false.
  */
 export function getRiwayatSudut(id, latihan = 'heel_slide') {
-  if (id !== PASIEN_APP_ID) return tandaiMeragukan(latihan === 'heel_slide' ? riwayatGenerate(getPasienDasar(id)) : []);
-  const list = latihan === 'heel_slide' ? RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x })) : [];
+  if (id !== PASIEN_APP_ID) return tandaiMeragukan(latihan === 'heel_slide' ? denganLurus(riwayatGenerate(getPasienDasar(id)), getPasienDasar(id).minggu) : []);
+  const list = latihan === 'heel_slide' ? denganLurus(RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x })), 3) : [];
   for (const s of sesiPasien(id)) {
     if (typeof s.sudutMaks !== 'number' || (s.latihan ?? 'heel_slide') !== latihan) continue;
     // Info sesi untuk tooltip grafik (C1): diambil dari sesi dengan sudut terbesar hari itu.
-    const info = { sudutMaks: s.sudutMaks, repetisi: s.repetisi, repTarget: s.repTarget, nyeriSesi: s.nyeri, dihentikan: !!s.dihentikan, dariApp: true };
+    const info = { sudutMaks: s.sudutMaks, sudutLurus: s.sudutLurus ?? null, repetisi: s.repetisi, repTarget: s.repTarget, nyeriSesi: s.nyeri, dihentikan: !!s.dihentikan, dariApp: true };
     const ada = list.find((x) => x.tanggal === s.tanggal);
     if (!ada) list.push({ tanggal: s.tanggal, ...info });
     else if (s.sudutMaks >= ada.sudutMaks) Object.assign(ada, info);
   }
   return tandaiMeragukan(list.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1)));
+}
+
+/**
+ * Sudut lurus (ekstensi) CONTOH untuk data dummy: makin lama makin dekat 0°.
+ * Sesi dari app memakai angka asli dari sensor (sudut terkecil sesi itu).
+ */
+function denganLurus(list, minggu) {
+  const awal = clamp(14 - minggu * 1.5, 2, 10);
+  return list.map((x, i) => ({ ...x, sudutLurus: Math.round(Math.max(1, awal - (i * (awal - 1)) / Math.max(1, list.length - 1) * 0.8)) }));
+}
+
+/**
+ * Ekstensi lutut (D1): sudut paling lurus per hari, dari semua latihan. 0° = lurus penuh.
+ * -> { terakhir:{tanggal,sudut}, awal:{tanggal,sudut}, terbaik } untuk 14 hari terakhir, atau null.
+ */
+export function getEkstensi(id) {
+  const perHari = new Map();
+  const catat = (tanggal, v) => { if (typeof v === 'number') perHari.set(tanggal, Math.min(perHari.get(tanggal) ?? Infinity, v)); };
+  for (const x of getRiwayatSudut(id)) if (!x.meragukan) catat(x.tanggal, x.sudutLurus);
+  for (const s of sesiPasien(id)) catat(s.tanggal, s.sudutLurus);
+  const list = [...perHari].map(([tanggal, sudut]) => ({ tanggal, sudut })).sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1)).slice(-14);
+  if (!list.length) return null;
+  return { terakhir: list.at(-1), awal: list[0], terbaik: Math.min(...list.map((x) => x.sudut)), jumlah: list.length };
+}
+
+/**
+ * Rincian satu hari (D3). Sesi dari app lengkap; data dummy hanya ringkasan.
+ * -> { tanggal, sesi:[record sesi app], ringkas:{sudutMaks, sudutLurus}|null, nyeri:[...] }
+ */
+export function getRincianHari(id, tanggal) {
+  const sesi = sesiPasien(id).filter((s) => s.tanggal === tanggal);
+  const titik = getRiwayatSudut(id).find((x) => x.tanggal === tanggal && !x.dariApp);
+  const nyeri = getNyeriList(id).filter((n) => n.tanggal === tanggal);
+  const kp = getKepatuhan(id).find((k) => k.tanggal === tanggal);
+  return { tanggal, sesi, ringkas: titik ? { sudutMaks: titik.sudutMaks, sudutLurus: titik.sudutLurus, meragukan: titik.meragukan } : null, nyeri, adaLatihan: (kp?.sesi ?? 0) > 0 || sesi.length > 0 };
+}
+
+// ---------- catatan klinis fisioterapis (D5) ----------
+export const getCatatanKlinis = (id) => (getState().catatanKlinis?.[id] ?? []).slice().reverse();
+export function simpanCatatanKlinis(id, teks) {
+  const t = teks.trim().slice(0, 500);
+  if (!t) return null;
+  const rec = { id: `c${Date.now()}`, tanggal: hariIni(), waktu: fmtJam(), oleh: FISIOTERAPIS.nama, teks: t };
+  update((s) => { s.catatanKlinis = { ...(s.catatanKlinis || {}), [id]: [...(s.catatanKlinis?.[id] || []), rec] }; });
+  return rec;
 }
 
 // ---------- kepatuhan (jumlah sesi per hari) ----------

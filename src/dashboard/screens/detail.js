@@ -1,8 +1,8 @@
 // Detail Pasien (T20, T21): saran sistem, tren sudut 14 hari, kalender kepatuhan, log nyeri.
 import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, grafikNyeri, teksTitikSudut, toast } from '../../components/dashboard.js';
-import { esc, fmtTgl } from '../../lib/util.js';
+import { esc, fmtTgl, fmtHariTgl } from '../../lib/util.js';
 import { saranSistem, kapan, HASIL_TINDAK_LANJUT } from '../../logic/rules.js';
-import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat, getTindakLanjut, simpanTindakLanjut, getRiwayatProgram, teksPerubahan } from '../../data/pasienData.js';
+import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat, getTindakLanjut, simpanTindakLanjut, getRiwayatProgram, teksPerubahan, getEkstensi, getRincianHari, getCatatanKlinis, simpanCatatanKlinis } from '../../data/pasienData.js';
 import { LATIHAN } from '../../data/dummy.js';
 import { subscribe, hariIni } from '../../lib/store.js';
 
@@ -17,6 +17,8 @@ export function detail(el, { id }) {
   // Panel "Hubungi & catat tindak lanjut": isian disimpan di sini supaya tidak hilang saat layar
   // digambar ulang (data baru dari app pasien / sinkron).
   let panelTerbuka = false;
+  let tglDipilih = null;     // D3: tanggal yang rinciannya sedang dibuka
+  let draftCatatan = '';     // D5: isian catatan klinis yang belum disimpan
   const isian = { hasil: null, catatan: '' };
 
   function panelHubungi(p) {
@@ -62,7 +64,8 @@ export function detail(el, { id }) {
         const label = k.dihentikan
           ? `${k.sesi} sesi, ${k.dihentikan === k.sesi ? (k.sesi > 1 ? 'semua ' : '') : `${k.dihentikan} `}dihentikan karena nyeri`
           : s.label;
-        return `<div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.cls}" title="${fmtTgl(k.tanggal)}: ${label}" aria-label="${fmtTgl(k.tanggal)}: ${label}">${ikon(s.ikon, 'text-[18px]')}</div>`;
+        const dipilih = k.tanggal === tglDipilih;
+        return `<button type="button" data-tgl="${k.tanggal}" aria-pressed="${dipilih}" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.cls} ${dipilih ? 'outline outline-2 outline-offset-2 outline-primary-container' : ''} hover:opacity-80" title="${fmtTgl(k.tanggal)}: ${label}. Klik untuk rincian" aria-label="${fmtTgl(k.tanggal)}: ${label}. Lihat rincian">${ikon(s.ikon, 'text-[18px]')}</button>`;
       }).join('')}</div></div>`).join('');
 
     const logNyeri = nyeri.map((n, i) => `<div class="h-14 flex items-center justify-between px-2 ${i < nyeri.length - 1 ? 'border-b border-surface-container-high' : ''}">
@@ -108,6 +111,57 @@ export function detail(el, { id }) {
         </section>`
       : '';
 
+    // D1: ekstensi
+    const eks = getEkstensi(id);
+    const kartuEks = eks ? (() => {
+      const beda = eks.awal.sudut - eks.terakhir.sudut;
+      const arah = eks.jumlah < 2 ? '' : beda > 0 ? `membaik ${beda}° dari ${fmtTgl(eks.awal.tanggal)} (${eks.awal.sudut}°)` : beda < 0 ? `memburuk ${-beda}° dari ${fmtTgl(eks.awal.tanggal)} (${eks.awal.sudut}°)` : `sama dengan ${fmtTgl(eks.awal.tanggal)}`;
+      const warna = eks.terakhir.sudut <= 2 ? 'text-st-green' : eks.terakhir.sudut <= 5 ? 'text-st-amber' : 'text-st-red';
+      return `<div class="mt-2 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h3 class="text-d-title-md text-on-surface">Lurus terbaik (ekstensi)</h3>
+          <span class="text-[22px] font-bold tabular-nums ${warna}">${eks.terakhir.sudut}°</span>
+          <span class="text-d-body-md text-on-surface-variant">${fmtTgl(eks.terakhir.tanggal)}${arah ? ` · ${arah}` : ''}</span>
+          <p class="basis-full text-d-caption text-on-surface-variant">0° = lutut bisa lurus penuh. Diukur dari sudut terkecil tiap sesi, relatif ke posisi saat kalibrasi.</p></div>`;
+    })() : '';
+
+    // D3: rincian hari terpilih
+    let panelRincian = '';
+    if (tglDipilih) {
+      const r = getRincianHari(id, tglDipilih);
+      const barisSesi = r.sesi.map((x) => {
+        const l = LATIHAN[x.latihan ?? 'heel_slide'];
+        const bagian = [
+          x.mulai && x.waktu ? `${x.mulai}–${x.waktu}` : x.waktu,
+          typeof x.setSelesai === 'number' ? `${x.setSelesai}/${x.setTotal} set` : null,
+          typeof x.repetisi === 'number' ? `${x.repetisi}/${x.repTarget} repetisi` : null,
+          typeof x.sudutMaks === 'number' ? `sudut maks ${x.sudutMaks}°${x.target ? ` (target ${x.target}°)` : ''}` : null,
+          typeof x.sudutLurus === 'number' ? `lurus ${x.sudutLurus}°` : null,
+          x.terlaluCepat ? `${x.terlaluCepat} gerakan terlalu cepat` : null,
+          x.kurangDalam ? `${x.kurangDalam} kurang dalam` : null,
+          typeof x.nyeri === 'number' ? `nyeri ${x.nyeri}/10` : null,
+          x.alat ? `${x.alat}${x.kalibrasi === false ? ', kalibrasi tidak tercatat' : ''}` : null,
+        ].filter(Boolean);
+        return `<li class="py-3 border-b border-surface-container-high last:border-b-0">
+            <div class="flex flex-wrap items-center gap-2"><span class="text-d-title-md text-on-surface">${esc(l?.nama ?? x.latihan)}</span>${x.dihentikan
+              ? `<span class="px-2 py-0.5 rounded-full bg-st-amber-bg text-st-amber text-d-label-md font-semibold">Dihentikan${typeof x.nyeri === 'number' ? ' karena nyeri' : ''}</span>` : ''}</div>
+            <p class="text-d-body-md text-on-surface mt-0.5">${esc(bagian.join(' · '))}</p></li>`;
+      }).join('');
+      const ringkas = r.ringkas ? `<p class="text-d-body-md text-on-surface">Heel slide: sudut maks ${r.ringkas.sudutMaks}°${r.ringkas.meragukan ? ' (tidak wajar)' : ''}${typeof r.ringkas.sudutLurus === 'number' ? `, lurus ${r.ringkas.sudutLurus}°` : ''}. <span class="text-on-surface-variant">Data contoh, tanpa rincian set dan repetisi.</span></p>` : '';
+      const nyeriHariIni = r.nyeri.length ? `<p class="text-d-body-md text-on-surface">Laporan nyeri: ${esc(r.nyeri.map((n) => `${n.skala}/10${n.waktu ? ` pukul ${n.waktu}` : ''} (${LATIHAN[n.latihan]?.nama ?? n.latihan}${n.set ? `, set ${n.set}` : ''})`).join('; '))}</p>` : '';
+      const kosong = !r.sesi.length && !r.ringkas ? `<p class="text-d-body-md text-on-surface-variant">${r.adaLatihan ? 'Ada latihan tercatat, tapi tidak ada rincian sesi untuk hari ini.' : 'Tidak ada latihan di hari ini.'}</p>` : '';
+      panelRincian = `<section id="rincian-hari" class="bg-white rounded-xl border-2 border-primary-container p-6 flex flex-col gap-3" aria-labelledby="judul-rincian">
+          <div class="flex items-center justify-between gap-3"><h2 id="judul-rincian" class="text-d-headline-sm text-on-surface">Rincian ${esc(fmtHariTgl(tglDipilih))}</h2>
+            <button type="button" data-act="tutup-rincian" class="h-11 px-4 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-d-label-lg font-medium inline-flex items-center gap-1">${ikon('close', 'text-[18px]')}Tutup</button></div>
+          ${r.sesi.length ? `<ul class="flex flex-col">${barisSesi}</ul>` : ''}${ringkas}${nyeriHariIni}${kosong}
+        </section>`;
+    }
+
+    // D5: catatan klinis
+    const catatan = getCatatanKlinis(id).slice(0, 5);
+    const logCatatan = catatan.map((c) => `<li class="py-3 border-b border-surface-container-high last:border-b-0">
+        <div class="text-d-caption text-on-surface-variant">${esc(fmtTgl(c.tanggal))} · ${esc(c.waktu)} · ${esc(c.oleh)}</div>
+        <p class="text-d-body-lg text-on-surface whitespace-pre-line">${esc(c.teks)}</p></li>`).join('');
+
     el.innerHTML = `${topbar()}
       <main class="w-full max-w-[1440px] mx-auto pt-16"><div class="px-8 py-8 flex flex-col gap-6">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -129,22 +183,35 @@ export function detail(el, { id }) {
             <p class="text-d-body-lg text-on-surface"><span class="text-st-blue font-semibold">Saran sistem</span> · ${esc(saranSistem(p, riwayat, kepatuhan, hariIni()))}</p></div>
           <span class="text-d-body-md text-on-surface-variant shrink-0">Keputusan tetap di tangan fisioterapis</span>
         </section>
+        ${panelRincian}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section class="lg:col-span-7 bg-white rounded-xl p-6 flex flex-col gap-3">
+          <div class="lg:col-span-7 flex flex-col gap-6">
+          <section class="bg-white rounded-xl p-6 flex flex-col gap-3">
             <div class="flex items-center justify-between"><h2 class="text-d-headline-sm text-on-surface">Sudut lutut maksimal per sesi</h2>
               <span class="text-d-caption text-on-surface-variant">${riwayat.length} sesi terakhir</span></div>
-            ${grafikSudut(riwayat, p.target)}
+            ${grafikSudut(riwayat, p.target, tglDipilih)}
             <div class="flex flex-wrap items-center justify-between gap-2 text-d-caption text-on-surface-variant">
               <span>* Diukur sensor gerak tiap sesi mandiri di rumah.</span>
               <span class="font-medium text-primary-container">Kenaikan total: ${kenaikan >= 0 ? '+' : ''}${kenaikan}°</span></div>
-            ${titikAkhir ? `<p class="text-d-body-md text-on-surface">Titik terakhir: ${esc(teksTitikSudut(titikAkhir))} <span class="text-on-surface-variant">(arahkan kursor ke titik lain untuk detailnya)</span></p>` : ''}
+            ${titikAkhir ? `<p class="text-d-body-md text-on-surface">Titik terakhir: ${esc(teksTitikSudut(titikAkhir))} <span class="text-on-surface-variant">(klik titik atau hari di kalender untuk rincian sesinya)</span></p>` : ''}
             ${catatanRagu}
             <div class="mt-2 pt-4 border-t border-[#E5E7EB]">
               <h3 class="text-d-title-md text-on-surface">Nyeri per hari (0–10)</h3>
               <p class="text-d-caption text-on-surface-variant">Tanggal sejajar dengan grafik sudut di atas, jadi kenaikan nyeri setelah target naik bisa terlihat.</p>
               ${grafikNyeri(riwayat, semuaNyeri)}
             </div>
+            ${kartuEks}
           </section>
+          <section class="bg-white rounded-xl p-6 flex flex-col gap-3" aria-labelledby="judul-catatan">
+            <div><h2 id="judul-catatan" class="text-d-headline-sm text-on-surface">Catatan fisioterapis</h2>
+              <p class="text-d-body-md text-on-surface-variant">Ditulis fisioterapis untuk dokumentasi, tidak terlihat oleh pasien.</p></div>
+            <label class="sr-only" for="isi-catatan">Catatan baru</label>
+            <textarea id="isi-catatan" data-catatan-klinis maxlength="500" rows="3" placeholder="Misal: nyeri karena jatuh di kamar mandi, cek lagi minggu depan"
+              class="w-full px-4 py-3 rounded-lg bg-white border border-outline text-d-body-lg placeholder:text-on-surface-variant focus:outline-none focus:border-2 focus:border-primary-container">${esc(draftCatatan)}</textarea>
+            <button type="button" data-act="simpan-catatan" ${draftCatatan.trim() ? '' : 'disabled'} class="self-end h-[52px] px-6 rounded-[10px] bg-primary-container hover:bg-primary text-white text-d-label-lg font-semibold inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">${ikon('note_add', 'text-[20px]')}Simpan catatan</button>
+            ${catatan.length ? `<ul class="flex flex-col border-t border-[#E5E7EB]">${logCatatan}</ul>` : '<p class="text-d-body-md text-on-surface-variant">Belum ada catatan.</p>'}
+          </section>
+          </div>
           <div class="lg:col-span-5 flex flex-col gap-6">
             <section class="bg-white rounded-xl p-6">
               <h2 class="text-d-headline-sm text-on-surface mb-4">Kepatuhan ${kepatuhan.length} hari</h2>
@@ -182,6 +249,20 @@ export function detail(el, { id }) {
   el.addEventListener('click', (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'hubungi') { panelTerbuka = !panelTerbuka; render(); if (panelTerbuka) el.querySelector('#judul-hubungi')?.scrollIntoView?.({ block: 'nearest' }); }
+    const tgl = !act && e.target.closest('[data-tgl]')?.dataset.tgl;
+    if (tgl) {
+      tglDipilih = tglDipilih === tgl ? null : tgl;
+      render();
+      if (tglDipilih) el.querySelector('#rincian-hari')?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    if (act === 'tutup-rincian') { const t = tglDipilih; tglDipilih = null; render(); el.querySelector(`button[data-tgl="${t}"]`)?.focus(); }
+    if (act === 'simpan-catatan' && draftCatatan.trim()) {
+      simpanCatatanKlinis(id, draftCatatan);
+      draftCatatan = '';
+      render();
+      toast('Catatan tersimpan.');
+    }
     if (act === 'tutup') { panelTerbuka = false; render(); el.querySelector('[data-act="hubungi"]')?.focus(); }
     if (act === 'salin') {
       const nomor = getPasien(id).telepon;
@@ -200,6 +281,11 @@ export function detail(el, { id }) {
   });
   el.addEventListener('input', (e) => {
     if (e.target.matches('[data-catatan]')) isian.catatan = e.target.value;
+    if (e.target.matches('[data-catatan-klinis]')) {
+      const sebelumKosong = !draftCatatan.trim();
+      draftCatatan = e.target.value;
+      if (sebelumKosong !== !draftCatatan.trim()) el.querySelector('[data-act="simpan-catatan"]').disabled = !draftCatatan.trim();
+    }
   });
 
   render();

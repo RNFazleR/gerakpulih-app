@@ -29,6 +29,9 @@ export function ringkasan(el) {
       dihentikan: s.dihentikan,
       // Untuk baris "Data alat terakhir" di dashboard (C5 review fisioterapis).
       alat: SUMBER[sensor.kind]?.label ?? null, kalibrasi: !!sensor.getStatus().calibrated,
+      // D review fisioterapis: ekstensi (kaki paling lurus) + gerakan yang tidak dihitung.
+      sudutLurus: Number.isFinite(s.counter.minSesi) ? Math.max(0, Math.round(s.counter.minSesi)) : null,
+      terlaluCepat: s.terlaluCepat ?? 0, kurangDalam: s.kurangDalam ?? 0,
     });
   }
 

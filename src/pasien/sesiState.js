@@ -21,6 +21,8 @@ export function mulaiSesi(item) {
     istirahat: false,     // jeda antar set
     nyeri: null,          // { skala, waktu }
     dihentikan: false,    // berhenti karena nyeri tinggi / diakhiri pasien
+    terlaluCepat: 0,      // gerakan yang tidak dihitung karena terlalu cepat
+    kurangDalam: 0,       // gerakan yang tidak dihitung karena belum sampai target
     selesai: false,
     tersimpan: null,      // record sesi setelah disimpan ke store
   };

@@ -92,7 +92,7 @@ export function grafikNyeri(sudut, nyeri) {
  * Titik meragukan (d.meragukan) digambar abu-abu bergaris, tidak ikut garis & skala,
  * dan ditempel di tepi atas/bawah kalau nilainya di luar skala.
  */
-export function grafikSudut(data, target) {
+export function grafikSudut(data, target, pilih = null) {
   const W = 760, H = 330, L = 64, R = 30, T = 30, B = 46;
   const wajar = data.filter((d) => !d.meragukan);
   const nilai = wajar.map((d) => d.sudutMaks);
@@ -114,12 +114,13 @@ export function grafikSudut(data, target) {
     const cx = x(i).toFixed(1), cy = y(d.sudutMaks).toFixed(1);
     if (d.meragukan) {
       const atas = d.sudutMaks > hi;
-      return `<g><circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="#8A94A0" stroke-width="2" stroke-dasharray="3 2"/>
+      return `<g data-tgl="${d.tanggal}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="6" fill="#fff" stroke="#8A94A0" stroke-width="2" stroke-dasharray="3 2"/>
         <text x="${cx}" y="${atas ? Number(cy) + 26 : Number(cy) - 12}" text-anchor="middle" font-size="13" font-weight="600" fill="#5b6670">${d.sudutMaks}°?</text>
         <title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}° — tidak wajar, perlu dicek</title></g>`;
     }
     const akhir = i === iAkhir;
-    return `<circle cx="${cx}" cy="${cy}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${esc(teksTitikSudut(d))}</title></circle>`;
+    // Lingkaran transparan lebih besar = area klik (D3: klik titik -> rincian sesi hari itu).
+    return `<g data-tgl="${d.tanggal}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="14" fill="transparent"/><circle cx="${cx}" cy="${cy}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"/><title>${esc(teksTitikSudut(d))}</title></g>`;
   }).join('');
   const last = data[iAkhir];
   const badge = last
@@ -127,11 +128,13 @@ export function grafikSudut(data, target) {
     : '';
   const ragu = data.length - wajar.length;
   const ty = y(target);
+  const ip = pilih ? data.findIndex((d) => d.tanggal === pilih) : -1;
+  const garisPilih = ip >= 0 ? `<line x1="${x(ip)}" x2="${x(ip)}" y1="${T}" y2="${H - B}" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="3 4" opacity=".7"/>` : '';
   const label = wajar.length
     ? `Grafik sudut lutut maksimal ${data.length} sesi, dari ${wajar[0].sudutMaks} ke ${last.sudutMaks} derajat, target ${target} derajat${ragu ? `, ${ragu} titik tidak wajar ditandai abu-abu` : ''}`
     : `Grafik sudut lutut maksimal, semua ${data.length} titik tidak wajar`;
   return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="${label}">
-    ${grid}
+    ${grid}${garisPilih}
     <line x1="${L}" x2="${W - R}" y1="${ty}" y2="${ty}" stroke="#005c55" stroke-width="2" stroke-dasharray="7 6"/>
     <rect x="${L + 14}" y="${ty - 25}" width="96" height="24" rx="5" fill="#e7f5ec"/><text x="${L + 62}" y="${ty - 8}" text-anchor="middle" font-size="15" font-weight="600" fill="#005c55">Target ${target}°</text>
     <path d="${garis}" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
