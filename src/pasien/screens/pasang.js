@@ -32,7 +32,7 @@ export function pasang(el) {
     if (kal === 'selesai') {
       bawah = `<div class="bg-surface-container-low rounded-lg p-4 flex items-center gap-3 mt-1" role="status">
           <div class="w-7 h-7 rounded-full bg-primary-container flex items-center justify-center shrink-0">${ikon('task_alt', 'text-on-primary text-[18px] icon-fill')}</div>
-          <p class="text-body-lg-bold text-primary">Kalibrasi selesai · alat bergetar 1×</p></div>`;
+          <p class="text-body-lg-bold text-primary">Kalibrasi selesai · lampu hijau alat menyala</p></div>`;
     } else if (!status.connected) {
       bawah = `<div class="bg-st-red-bg rounded-lg p-4 flex items-start gap-3 mt-1" role="alert">${ikon('sensors_off', 'text-st-red text-[24px] shrink-0')}
           <div><p class="text-body-lg-bold text-st-red">Alat belum tersambung</p><p class="text-body-md text-on-error-container">${esc(status.message || '')}. Nyalakan alat lalu tekan Sambungkan.</p>

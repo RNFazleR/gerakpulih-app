@@ -9,7 +9,7 @@ import { REP } from './config.js';
 /**
  * push(sudut, t) mengembalikan event atau null:
  *   {type:'mulai'}                         gerakan mulai
- *   {type:'target', puncak}                target tercapai (sekali per gerakan) -> alat bergetar
+ *   {type:'target', puncak}                target tercapai (sekali per gerakan) -> LED oranye alat berkedip 3x
  *   {type:'rep', count, puncak, dur}       repetisi sah
  *   {type:'terlalu-cepat', puncak, dur}    tidak dihitung
  *   {type:'kurang-dalam', puncak, dur}     tidak dihitung

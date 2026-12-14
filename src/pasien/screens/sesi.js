@@ -8,6 +8,7 @@ import { getSesi, tutupSet, lanjutSetBerikutnya, akhiriSesi } from '../sesiState
 import { ucapkan, angkaKata, suaraAktif, suaraDidukung, setSuara } from '../../lib/suara.js';
 
 const ISTIRAHAT_DETIK = 10;
+// Getar di HP (bukan di alat: alat tidak punya motor getar, umpan baliknya LED oranye & buzzer).
 const getar = (pola) => { try { navigator.vibrate?.(pola); } catch { /* tidak didukung */ } };
 
 export function sesi(el) {
@@ -83,7 +84,7 @@ export function sesi(el) {
     sisa = ISTIRAHAT_DETIK;
     ucapkan(`Set ${angkaKata(s.setKe)} selesai. Istirahat sebentar.`);
     const gambarIstirahat = () => setPesan({
-      nada: 'hijau', ikonNama: 'task_alt', judul: `Set ${s.setKe} selesai · alat bergetar panjang`,
+      nada: 'hijau', ikonNama: 'task_alt', judul: `Set ${s.setKe} selesai · lampu oranye alat menyala panjang`,
       sub: `Istirahat sebentar. Set ${s.setKe + 1} mulai dalam ${sisa} detik.`,
       aksi: `<button type="button" data-act="set-berikut" class="self-start mt-3 min-h-[48px] px-4 rounded-lg bg-white border border-st-green-line text-st-green text-label-md">Mulai set ${s.setKe + 1} sekarang</button>`,
     });
@@ -107,11 +108,11 @@ export function sesi(el) {
   function tanganiEvent(ev) {
     switch (ev.type) {
       case 'mulai':
-        setPesan({ nada: 'amber', ikonNama: 'info', judul: 'Tekuk sedikit lagi', sub: 'Alat bergetar saat target tercapai' });
+        setPesan({ nada: 'amber', ikonNama: 'info', judul: 'Tekuk sedikit lagi', sub: 'Lampu oranye alat berkedip saat target tercapai' });
         break;
       case 'target':
         getar(150);
-        setPesan({ nada: 'hijau', ikonNama: 'vibration', judul: 'Target tercapai', sub: 'Alat bergetar 1× · luruskan kaki perlahan' });
+        setPesan({ nada: 'hijau', ikonNama: 'lightbulb', judul: 'Target tercapai', sub: 'Lampu oranye berkedip 3× · luruskan kaki perlahan' });
         break;
       case 'rep':
         gambarHeader();

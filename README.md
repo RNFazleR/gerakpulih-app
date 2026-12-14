@@ -118,6 +118,7 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ## Beda dari desain / rencana awal
 
+- Alat tidak memakai motor getar. Umpan balik di alat lewat LED oranye (target tercapai kedip 3×, set selesai nyala panjang) dan buzzer, jadi teks "alat bergetar" di desain diganti "lampu alat berkedip/menyala". Yang bergetar cuma HP (fitur getar HP).
 - PRD di Racik Plan menyebut React. Di sini pakai JavaScript biasa sesuai README ini, supaya ringan dan gampang dibaca. Salinan PRD ada di `plan/PRD.md`.
 - "Hari ini" pakai tanggal asli perangkat. Data dummy ditulis untuk 26 Nov 2026 lalu digeser otomatis ke hari ini (`DEMO_TODAY` di `src/data/dummy.js`; ganti ke `BASIS` untuk mengunci ke tanggal storyboard). Jadi tanggal di layar beda dengan Stitch.
 - Langkah strap di Pasang Alat bisa diketuk untuk menandai selesai. Tombol kalibrasi baru aktif setelah kedua strap ditandai dan alat tersambung.
