@@ -20,6 +20,7 @@ export const WARNA = {
   amber: { bg: 'bg-st-amber-bg', fg: 'text-st-amber', dot: 'bg-st-amber', line: 'border-st-amber-line' },
   blue: { bg: 'bg-st-blue-bg', fg: 'text-st-blue', dot: 'bg-st-blue', line: 'border-st-blue-line' },
   green: { bg: 'bg-st-green-bg', fg: 'text-st-green', dot: 'bg-st-green', line: 'border-st-green-line' },
+  neutral: { bg: 'bg-surface-container-low', fg: 'text-on-surface-variant', dot: 'bg-outline', line: 'border-outline-variant' },
 };
 
 export function badgeStatus(status) {

@@ -19,6 +19,7 @@ export function aturProgram(el, { id }) {
   const asli = getProgram(id);
   const draft = asli.map((x) => ({ ...x }));
   const teks = {}; // isian mentah yang belum valid, kunci "i:field"
+  let pesan = '';   // pesan untuk pasien, ikut terkirim bersama program (B5 review fisioterapis)
 
   const valid = (field, v) => Number.isInteger(v) && v >= KOLOM[field].rentang[0] && v <= KOLOM[field].rentang[1];
   const adaGalat = () => Object.keys(teks).length > 0;
@@ -52,7 +53,8 @@ export function aturProgram(el, { id }) {
     const fokus = document.activeElement?.matches?.('input[data-i]') ? `${document.activeElement.dataset.i}:${document.activeElement.dataset.f}` : null;
     const rows = draft.map((x, i) => {
       const l = LATIHAN[x.latihan];
-      const target = l.targetBisaDiubah ? stepper(i, 'target') : `<div class="flex flex-col gap-1.5"><span class="lg:hidden text-d-label-md font-semibold text-on-surface-variant">Target sudut</span><span class="text-d-body-lg text-on-surface-variant">${esc(l.targetTetapLabel)}</span></div>`;
+      const ket = l.keteranganTarget ? `<p class="mt-1.5 text-d-label-md text-on-surface-variant w-[220px]">${esc(l.keteranganTarget)}</p>` : '';
+      const target = l.targetBisaDiubah ? stepper(i, 'target') + ket : `<div class="flex flex-col gap-1.5"><span class="lg:hidden text-d-label-md font-semibold text-on-surface-variant">Target sudut</span><span class="text-d-body-lg text-on-surface-variant">${esc(l.targetTetapLabel)}</span></div>`;
       return `<tr class="flex flex-wrap gap-x-2 pb-4 lg:pb-0 lg:table-row ${i < draft.length - 1 ? 'border-b border-outline-variant' : ''}">
         <td class="w-full lg:w-auto px-6 pt-6 pb-2 lg:py-6 lg:pl-8 lg:pr-4 align-top"><div class="text-d-title-md text-on-surface">${esc(l.nama)}</div><div class="text-d-body-md text-on-surface-variant">${esc(l.deskripsi)}</div></td>
         <td class="px-6 py-2 lg:py-6 lg:px-4 align-top">${stepper(i, 'set')}</td>
@@ -82,6 +84,12 @@ export function aturProgram(el, { id }) {
               <th class="py-4 pl-8 pr-4">Latihan</th><th class="py-4 px-4">${judulKolom('set')}</th>
               <th class="py-4 px-4">${judulKolom('repetisi')}</th><th class="py-4 pl-4 pr-8">${judulKolom('target')}</th></tr></thead>
             <tbody class="block lg:table-row-group">${rows}</tbody></table></div>
+        <label class="bg-white border border-outline-variant rounded-xl px-6 py-5 flex flex-col gap-2">
+          <span class="text-d-title-md text-on-surface">Pesan untuk ${esc(p.nama)} <span class="text-d-body-md text-on-surface-variant font-normal">(opsional)</span></span>
+          <span class="text-d-body-md text-on-surface-variant">Muncul di Beranda aplikasi pasien bersama perubahan program. Pakai kalimat sederhana.</span>
+          <textarea data-pesan maxlength="200" rows="2" placeholder="Misal: Pakai kursi yang lebih tinggi dulu. Berhenti kalau nyeri di atas 5."
+            class="w-full px-4 py-3 rounded-lg bg-white border border-outline text-d-body-lg placeholder:text-on-surface-variant focus:outline-none focus:border-2 focus:border-primary-container">${esc(pesan)}</textarea>
+        </label>
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <p class="flex items-start gap-2 text-d-body-lg text-on-surface-variant max-w-xl">${ikon('info', 'text-[22px] mt-0.5')}Berlaku mulai sesi berikutnya. ${esc(p.nama)} akan mendapat notifikasi di aplikasinya.</p>
           <div class="flex items-center gap-3">
@@ -108,16 +116,17 @@ export function aturProgram(el, { id }) {
       render();
     }
     if (b.dataset.act === 'batal') {
-      const berubah = bandingkanProgram(asli, draft).length || adaGalat();
+      const berubah = bandingkanProgram(asli, draft).length || adaGalat() || pesan.trim();
       if (!berubah || confirm('Buang perubahan yang belum disimpan?')) location.hash = `/pasien/${id}`;
     }
     if (b.dataset.act === 'simpan' && !adaGalat()) {
-      simpanProgram(id, draft);
+      simpanProgram(id, draft, pesan);
       location.hash = `/pasien/${id}/tersimpan`;
     }
   });
 
   el.addEventListener('input', (e) => {
+    if (e.target.matches('[data-pesan]')) { pesan = e.target.value; return; }
     const inp = e.target.closest('input[data-i]');
     if (!inp) return;
     const i = Number(inp.dataset.i), f = inp.dataset.f, key = `${i}:${f}`;

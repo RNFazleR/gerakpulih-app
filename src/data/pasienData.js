@@ -9,7 +9,7 @@ import {
 } from './dummy.js';
 import { getState, update, hariIni } from '../lib/store.js';
 import { tambahHari, isoTgl, fmtJam, clamp, selisihHari } from '../lib/util.js';
-import { hitungStatus } from '../logic/rules.js';
+import { hitungStatus, HASIL_TINDAK_LANJUT } from '../logic/rules.js';
 import { STATUS, DATA_SUDUT } from '../logic/config.js';
 
 // ---------- angka acak yang selalu sama per pasien ----------
@@ -53,15 +53,19 @@ export function bandingkanProgram(lama, baru) {
   return out;
 }
 
-/** Simpan program dari dashboard. Pasien di app dapat banner "Program baru". */
-export function simpanProgram(id, programBaru) {
+/**
+ * Simpan program dari dashboard. Pasien di app dapat banner "Program baru" kalau ada perubahan
+ * angka atau pesan dari fisioterapis (pesan boleh dikirim tanpa mengubah angka).
+ */
+export function simpanProgram(id, programBaru, pesan = '') {
   const lama = getProgram(id);
   const perubahan = bandingkanProgram(lama, programBaru);
   const waktu = new Date().toISOString();
+  const teksPesan = pesan.trim();
   update((s) => {
     s.programSebelumnya[id] = lama;
     s.program[id] = programBaru;
-    if (perubahan.length) s.programBaru[id] = { waktu, tanggal: hariIni(), perubahan, dilihat: false };
+    if (perubahan.length || teksPesan) s.programBaru[id] = { waktu, tanggal: hariIni(), perubahan, pesan: teksPesan, dilihat: false };
   });
   return { perubahan, waktu };
 }
@@ -246,7 +250,28 @@ function lengkapi(p) {
   if (heel) out.target = heel.target;
   out.nyeriTinggi = getNyeriTinggi(p.id);
   out.nyeriBaru = adaNyeriBaru(p.id);
-  return { ...out, ...hitungStatus(out, hariIni()) };
+  const hasil = hitungStatus(out, hariIni());
+  // Sudah ditindaklanjuti fisioterapis untuk pemicu yang sama -> keluar dari daftar merah/kuning.
+  const tl = (getState().tindakLanjut?.[p.id] ?? []).filter((t) => HASIL_TINDAK_LANJUT[t.hasil]?.selesai).at(-1);
+  if (tl && hasil.pemicu && tl.pemicu === hasil.pemicu && ['hubungi', 'perhatian'].includes(hasil.status)) {
+    return { ...out, ...hasil, statusAsli: hasil.status, alasanAsli: hasil.alasan, status: 'ditangani', ditangani: tl };
+  }
+  return { ...out, ...hasil };
+}
+
+// ---------- tindak lanjut fisioterapis (B3/B4 review fisioterapis) ----------
+/** Riwayat tindak lanjut, terbaru dulu. */
+export const getTindakLanjut = (id) => (getState().tindakLanjut?.[id] ?? []).slice().reverse();
+
+/** Catat hasil menghubungi pasien. hasil = kunci HASIL_TINDAK_LANJUT. */
+export function simpanTindakLanjut(id, { hasil, catatan = '' }) {
+  const p = getPasien(id);
+  const rec = {
+    id: `t${Date.now()}`, tanggal: hariIni(), waktu: fmtJam(), hasil, catatan: catatan.trim().slice(0, 300),
+    status: p.statusAsli ?? p.status, alasan: p.alasanAsli ?? p.alasan, pemicu: p.pemicu,
+  };
+  update((s) => { s.tindakLanjut = { ...(s.tindakLanjut || {}), [id]: [...(s.tindakLanjut?.[id] || []), rec] }; });
+  return rec;
 }
 
 export const getPasien = (id) => { const p = getPasienDasar(id); return p ? lengkapi(p) : null; };

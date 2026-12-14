@@ -16,6 +16,7 @@ const kosong = () => ({
   sesi: [],               // sesi yang diselesaikan di app pasien
   nyeri: [],              // laporan nyeri dari app pasien
   nyeriDilihat: {},       // { pasienId: id laporan nyeri tinggi terakhir yang sudah dibuka fisioterapis }
+  tindakLanjut: {},       // { pasienId: [ {id, tanggal, waktu, hasil, catatan, status, alasan, pemicu} ] } dari fisioterapis
 });
 
 function baca() {

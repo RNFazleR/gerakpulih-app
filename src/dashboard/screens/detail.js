@@ -1,8 +1,8 @@
 // Detail Pasien (T20, T21): saran sistem, tren sudut 14 hari, kalender kepatuhan, log nyeri.
 import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, toast } from '../../components/dashboard.js';
 import { esc, fmtTgl } from '../../lib/util.js';
-import { saranSistem, kapan } from '../../logic/rules.js';
-import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat } from '../../data/pasienData.js';
+import { saranSistem, kapan, HASIL_TINDAK_LANJUT } from '../../logic/rules.js';
+import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat, getTindakLanjut, simpanTindakLanjut } from '../../data/pasienData.js';
 import { LATIHAN } from '../../data/dummy.js';
 import { subscribe, hariIni } from '../../lib/store.js';
 
@@ -14,6 +14,33 @@ const SESI_IKON = {
 };
 
 export function detail(el, { id }) {
+  // Panel "Hubungi & catat tindak lanjut": isian disimpan di sini supaya tidak hilang saat layar
+  // digambar ulang (data baru dari app pasien / sinkron).
+  let panelTerbuka = false;
+  const isian = { hasil: null, catatan: '' };
+
+  function panelHubungi(p) {
+    if (!panelTerbuka) return '';
+    const opsi = Object.entries(HASIL_TINDAK_LANJUT).map(([k, h]) => `<label class="flex items-center gap-3 min-h-[44px] px-4 rounded-lg border ${isian.hasil === k ? 'border-2 border-primary-container bg-primary-fixed/30' : 'border-outline-variant'} cursor-pointer">
+        <input type="radio" name="hasil" value="${k}" ${isian.hasil === k ? 'checked' : ''} class="w-5 h-5 accent-[#0f766e]"><span class="text-d-body-lg text-on-surface">${esc(h.label)}</span></label>`).join('');
+    const pemicu = p.status === 'sesuai' ? '' : `<p class="text-d-body-md text-on-surface-variant">Status sekarang: <b class="text-on-surface">${esc(p.alasanAsli ?? p.alasan)}</b>. Hasil "sudah dihubungi" menandai status ini sebagai sudah ditangani sampai ada data baru.</p>`;
+    return `<section class="bg-white rounded-xl border border-outline-variant p-6 flex flex-col gap-5" aria-labelledby="judul-hubungi">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div><h2 id="judul-hubungi" class="text-d-headline-sm text-on-surface">Hubungi ${esc(p.nama)}</h2>
+          <p class="text-d-body-lg mt-1"><span class="font-semibold text-on-surface tabular-nums">${esc(p.telepon)}</span> <span class="text-on-surface-variant">· nomor contoh (data demo)</span></p></div>
+        <button type="button" data-act="salin" class="h-11 px-4 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-d-label-lg font-medium inline-flex items-center gap-2">${ikon('content_copy', 'text-[18px]')}Salin nomor</button>
+      </div>
+      ${pemicu}
+      <fieldset class="flex flex-col gap-2"><legend class="text-d-label-lg font-semibold text-on-surface mb-2">Hasil menghubungi</legend>${opsi}</fieldset>
+      <label class="flex flex-col gap-2"><span class="text-d-label-lg font-semibold text-on-surface">Catatan (opsional)</span>
+        <textarea data-catatan maxlength="300" rows="3" placeholder="Misal: nyeri karena kursi terlalu rendah, intensitas diturunkan" class="w-full px-4 py-3 rounded-lg bg-white border border-outline text-d-body-lg placeholder:text-on-surface-variant focus:outline-none focus:border-2 focus:border-primary-container">${esc(isian.catatan)}</textarea></label>
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" data-act="tutup" class="h-[52px] px-6 rounded-[10px] bg-white border border-[#8A94A0] text-d-label-lg font-medium hover:bg-surface-container-low">Batal</button>
+        <button type="button" data-act="simpan-tl" ${isian.hasil ? '' : 'disabled'} class="h-[52px] px-6 rounded-[10px] bg-primary-container hover:bg-primary text-white text-d-label-lg font-semibold inline-flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">${ikon('check', 'text-[20px]')}Simpan tindak lanjut</button>
+      </div>
+    </section>`;
+  }
+
   function render() {
     const p = getPasien(id);
     if (!p) { location.replace('#/'); return; }
@@ -39,6 +66,12 @@ export function detail(el, { id }) {
         <span class="text-outline text-xs">·</span><span class="text-d-body-md text-on-surface-variant">${n.latihan ? esc(LATIHAN[n.latihan].nama) : 'Di luar sesi'}</span></div>
       ${badgeNyeri(n.skala)}</div>`).join('') || '<p class="text-d-body-md text-on-surface-variant py-4">Belum ada laporan nyeri.</p>';
 
+    const tindak = getTindakLanjut(id).slice(0, 5);
+    const logTindak = tindak.map((t, i) => `<div class="py-3 px-2 ${i < tindak.length - 1 ? 'border-b border-surface-container-high' : ''}">
+        <div class="text-d-body-md font-medium text-on-surface">${esc(fmtTgl(t.tanggal))} · ${esc(t.waktu)} · ${esc(HASIL_TINDAK_LANJUT[t.hasil]?.label ?? t.hasil)}</div>
+        ${t.catatan ? `<p class="text-d-body-md text-on-surface mt-0.5">${esc(t.catatan)}</p>` : ''}
+        ${t.alasan ? `<p class="text-d-caption text-on-surface-variant mt-0.5">Saat itu: ${esc(t.alasan)}</p>` : ''}</div>`).join('')
+      || '<p class="text-d-body-md text-on-surface-variant py-2">Belum ada. Catat lewat tombol Hubungi.</p>';
     const wajar = riwayat.filter((r) => !r.meragukan);
     const kenaikan = wajar.length ? wajar.at(-1).sudutMaks - wajar[0].sudutMaks : 0;
     const ragu = riwayat.filter((r) => r.meragukan);
@@ -47,7 +80,7 @@ export function detail(el, { id }) {
           <span><b>Perlu dicek:</b> ${ragu.map((r) => `${r.sudutMaks}° (${esc(fmtTgl(r.tanggal))})`).join(', ')} di luar rentang wajar atau loncat terlalu jauh dari sesi sebelumnya. Kemungkinan alat bergeser atau kalibrasi salah. Titik abu-abu ini tidak dipakai untuk status, saran, dan kenaikan total.</span></p>`
       : '';
 
-    const nt = p.nyeriTinggi;
+    const nt = p.status === 'ditangani' ? null : p.nyeriTinggi;
     const peringatanNyeri = nt
       ? `<section class="rounded-xl border-2 border-st-red-line bg-st-red-bg px-6 py-4 flex items-start gap-3" role="alert">
           ${ikon('warning', 'text-st-red text-[24px] mt-0.5')}
@@ -66,11 +99,12 @@ export function detail(el, { id }) {
             <p class="text-d-body-lg text-on-surface-variant">${esc(p.diagnosis || `Pasca ${p.operasi} ${p.sisi}`)} · minggu ${p.minggu} · ${p.usia} tahun</p>
           </div>
           <div class="flex items-center gap-3">
-            <button type="button" data-act="hubungi" class="h-[52px] px-5 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-[#1E293B] text-d-label-lg font-medium inline-flex items-center gap-2">${ikon('call', 'text-[20px]')}Hubungi</button>
+            <button type="button" data-act="hubungi" aria-expanded="${panelTerbuka}" class="h-[52px] px-5 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-[#1E293B] text-d-label-lg font-medium inline-flex items-center gap-2">${ikon('call', 'text-[20px]')}Hubungi</button>
             <a href="#/pasien/${esc(id)}/program" class="h-[52px] px-5 rounded-[10px] bg-primary-container hover:bg-primary text-white text-d-label-lg font-semibold inline-flex items-center gap-2">${ikon('tune', 'text-[20px]')}Atur program</a>
           </div>
         </div>
         ${peringatanNyeri}
+        ${panelHubungi(p)}
         <section class="bg-st-blue-bg rounded-xl px-6 py-5 flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
           <div class="flex items-start gap-3 flex-1">${ikon('auto_awesome', 'text-st-blue text-[22px] mt-0.5')}
             <p class="text-d-body-lg text-on-surface"><span class="text-st-blue font-semibold">Saran sistem</span> · ${esc(saranSistem(p, riwayat, kepatuhan, hariIni()))}</p></div>
@@ -104,6 +138,10 @@ export function detail(el, { id }) {
               <h2 class="text-d-headline-sm text-on-surface mb-2">Laporan nyeri (skala 0–10)</h2>
               <div class="flex flex-col">${logNyeri}</div>
             </section>
+            <section class="bg-white rounded-xl p-6">
+              <h2 class="text-d-headline-sm text-on-surface mb-2">Riwayat tindak lanjut</h2>
+              <div class="flex flex-col">${logTindak}</div>
+            </section>
           </div>
         </div>
       </div></main>`;
@@ -113,7 +151,26 @@ export function detail(el, { id }) {
   }
 
   el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-act="hubungi"]')) toast(`Demo: panggilan ke ${getPasien(id).nama} belum tersambung ke telepon.`);
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'hubungi') { panelTerbuka = !panelTerbuka; render(); if (panelTerbuka) el.querySelector('#judul-hubungi')?.scrollIntoView?.({ block: 'nearest' }); }
+    if (act === 'tutup') { panelTerbuka = false; render(); el.querySelector('[data-act="hubungi"]')?.focus(); }
+    if (act === 'salin') {
+      const nomor = getPasien(id).telepon;
+      Promise.resolve(navigator.clipboard?.writeText(nomor)).then(() => toast(`Nomor ${nomor} disalin.`), () => toast(`Nomor: ${nomor}`));
+    }
+    if (act === 'simpan-tl' && isian.hasil) {
+      simpanTindakLanjut(id, isian);
+      const label = HASIL_TINDAK_LANJUT[isian.hasil].label;
+      panelTerbuka = false; isian.hasil = null; isian.catatan = '';
+      render();
+      toast(`Tindak lanjut tersimpan: ${label}.`);
+    }
+  });
+  el.addEventListener('change', (e) => {
+    if (e.target.name === 'hasil') { isian.hasil = e.target.value; render(); el.querySelector(`input[name="hasil"][value="${isian.hasil}"]`)?.focus(); }
+  });
+  el.addEventListener('input', (e) => {
+    if (e.target.matches('[data-catatan]')) isian.catatan = e.target.value;
   });
 
   render();

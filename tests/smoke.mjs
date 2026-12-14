@@ -326,6 +326,58 @@ console.log('review fisioterapis');
   cek('Detail: tanpa sesi dihentikan, legenda tidak muncul', !el.textContent.includes('Dihentikan (nyeri)'));
   off?.();
 
+  // B1/B2: daftar lebih ringkas untuk triase
+  el = div(); off = daftar(el);
+  const barisMaya = el.querySelector('tr[data-id="maya"]').textContent;
+  cek('Daftar: pasien sesuai tidak lagi bertulisan "Tidak ada"', !el.textContent.includes('Tidak ada'));
+  cek('Daftar: kolom sudut/target dan nyeri terakhir', barisMaya.includes('118°') && barisMaya.includes('/ 120°') && barisMaya.includes('0 / 10'), barisMaya);
+  cek('Daftar: latihan terakhir pindah ke bawah kepatuhan', barisMaya.includes('Terakhir:'));
+  off?.();
+
+  // B3/B4: hubungi + catat tindak lanjut -> keluar dari daftar merah sampai ada data baru
+  data.simpanNyeri({ latihan: 'heel_slide', skala: 8, waktu: '09.10' });
+  el = div(); off = detail(el, { id: 'hendra' });
+  el.querySelector('[data-act="hubungi"]').click();
+  cek('Detail: panel Hubungi berisi nomor contoh', el.textContent.includes('0812-0000-0004') && el.textContent.includes('nomor contoh'));
+  cek('Detail: Simpan mati sebelum hasil dipilih', el.querySelector('[data-act="simpan-tl"]').disabled);
+  const r = el.querySelector('input[name="hasil"][value="tidak-angkat"]');
+  r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  el.querySelector('[data-act="simpan-tl"]').click();
+  cek('tidak diangkat: status tetap Perlu dihubungi', data.getPasien('hendra').status === 'hubungi');
+  el.querySelector('[data-act="hubungi"]').click();
+  const r2 = el.querySelector('input[name="hasil"][value="aman"]');
+  r2.checked = true; r2.dispatchEvent(new Event('change', { bubbles: true }));
+  const ta = el.querySelector('[data-catatan]');
+  ta.value = 'Kursi terlalu rendah, sudah diganti'; ta.dispatchEvent(new Event('input', { bubbles: true }));
+  el.querySelector('[data-act="simpan-tl"]').click();
+  h = data.getPasien('hendra');
+  cek('sudah dihubungi, aman -> Sudah ditangani', h.status === 'ditangani' && h.statusAsli === 'hubungi', h.status);
+  cek('Detail: riwayat tindak lanjut + peringatan merah hilang', el.textContent.includes('Kursi terlalu rendah') && el.textContent.includes('Belum tersambung') && !el.textContent.includes('Laporan nyeri tinggi 8/10'));
+  cek('Detail: saran menyebut sudah ditangani', el.textContent.includes('Nyeri tinggi 8/10 hari ini: sudah ditangani pukul'));
+  off?.();
+  el = div(); off = daftar(el);
+  cek('Daftar: chip "sudah ditangani" + baris menyebut waktu', el.textContent.includes('1 sudah ditangani') && el.querySelector('tr[data-id="hendra"]').textContent.includes('Ditangani hari ini'));
+  off?.();
+  await new Promise((res) => setTimeout(res, 2)); // id laporan pakai Date.now()
+  data.simpanNyeri({ latihan: 'heel_slide', skala: 9, waktu: '19.00' });
+  cek('laporan nyeri tinggi baru -> Perlu dihubungi lagi', data.getPasien('hendra').status === 'hubungi');
+  store.resetDemo();
+
+  // B5/B6: pesan untuk pasien + keterangan target
+  el = div(); aturProgram(el, { id: 'hendra' });
+  cek('Atur Program: keterangan target sit-to-stand', el.textContent.includes('Sudut tekuk lutut saat duduk di kursi'));
+  const ps = el.querySelector('[data-pesan]');
+  ps.value = 'Pakai kursi yang lebih tinggi dulu.'; ps.dispatchEvent(new Event('input', { bubbles: true }));
+  el.querySelector('[data-act="simpan"]').click();
+  const pb = store.getState().programBaru.hendra;
+  cek('pesan saja (tanpa ubah angka) tetap terkirim', pb?.pesan === 'Pakai kursi yang lebih tinggi dulu.' && pb.perubahan.length === 0, JSON.stringify(pb));
+  el = div(); tersimpan(el, { id: 'hendra' });
+  cek('Program Tersimpan: menampilkan pesan', el.textContent.includes('Pakai kursi yang lebih tinggi dulu.'));
+  el = div(); off = beranda(el);
+  cek('Beranda pasien: banner "Pesan dari Fisioterapis"', el.textContent.includes('Pesan dari Fisioterapis') && el.textContent.includes('Pakai kursi yang lebih tinggi dulu.'));
+  off?.();
+  store.resetDemo();
+
   store.resetDemo();
   data.simpanSesi({ latihan: 'sit_to_stand', sudutMaks: 95 });
   cek('sudut sit-to-stand tidak masuk grafik heel slide', data.getRiwayatSudut('hendra').every((r) => r.sudutMaks !== 95));

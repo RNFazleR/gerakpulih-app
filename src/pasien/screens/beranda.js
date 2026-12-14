@@ -19,8 +19,9 @@ export function beranda(el) {
       <section class="w-full bg-st-blue-bg border border-st-blue-line rounded-xl p-[18px] mb-4 flex items-start gap-3.5" role="status">
         ${ikon('info', 'text-st-blue text-[24px] shrink-0 mt-0.5')}
         <div class="flex flex-col min-w-0 flex-1">
-          <h2 class="text-body-lg-bold text-st-blue leading-snug">Program baru dari Fisioterapis ${esc(FISIOTERAPIS.nama)}</h2>
-          <p class="text-body-lg text-[#1E40AF] mt-1">${esc(teksPerubahan(baru.perubahan))} Mulai hari ini.</p>
+          <h2 class="text-body-lg-bold text-st-blue leading-snug">${baru.perubahan.length ? 'Program baru' : 'Pesan'} dari Fisioterapis ${esc(FISIOTERAPIS.nama)}</h2>
+          ${baru.perubahan.length ? `<p class="text-body-lg text-[#1E40AF] mt-1">${esc(teksPerubahan(baru.perubahan))} Mulai hari ini.</p>` : ''}
+          ${baru.pesan ? `<p class="text-body-lg text-[#1E40AF] mt-1">${baru.perubahan.length ? '<b>Pesan:</b> ' : ''}${esc(baru.pesan)}</p>` : ''}
           <button type="button" data-act="oke" class="self-start mt-2 min-h-[44px] px-4 rounded-lg text-st-blue text-label-md border border-st-blue-line bg-white/60">Oke, mengerti</button>
         </div></section>` : '';
 
