@@ -1,5 +1,5 @@
 // Komponen dashboard fisioterapis: topbar, badge status, grafik garis, toast.
-import { esc, fmtTgl } from '../lib/util.js';
+import { esc, fmtTgl, selisihHari } from '../lib/util.js';
 import { STATUS_INFO } from '../logic/rules.js';
 import { FISIOTERAPIS } from '../data/dummy.js';
 
@@ -35,6 +35,58 @@ export function badgeNyeri(skala) {
   return `<span class="px-3 py-1 rounded-full ${w.bg} ${w.fg} font-semibold text-sm whitespace-nowrap">${skala} / 10</span>`;
 }
 
+/** Isi tooltip titik grafik sudut (C1): sudut, repetisi capai target, nyeri sesi itu. */
+export function teksTitikSudut(d) {
+  const bagian = [`${fmtTgl(d.tanggal)}: ${d.sudutMaks}°`];
+  if (typeof d.repetisi === 'number') bagian.push(`${d.repetisi}/${d.repTarget ?? '?'} repetisi`);
+  const nyeri = typeof d.nyeriSesi === 'number' ? d.nyeriSesi : d.nyeri;
+  if (typeof nyeri === 'number') bagian.push(`nyeri ${nyeri}/10`);
+  if (d.dihentikan) bagian.push('sesi dihentikan');
+  return bagian.join(' · ');
+}
+
+/**
+ * Grafik nyeri kecil (C3) di bawah grafik sudut, sumbu waktu sama dengan grafik sudut
+ * (posisi x mengikuti titik sudut; laporan di hari tanpa titik sudut diletakkan di antaranya).
+ * nyeri: [{tanggal, skala}] -> per hari diambil yang tertinggi.
+ */
+export function grafikNyeri(sudut, nyeri) {
+  const W = 760, H = 200, L = 64, R = 30, T = 18, B = 40;
+  if (!sudut.length) return '';
+  const n = sudut.length;
+  const xi = (i) => L + (n === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (n - 1));
+  const indeks = (tgl) => {
+    const k = sudut.findIndex((d) => d.tanggal === tgl);
+    if (k >= 0) return k;
+    if (tgl < sudut[0].tanggal || tgl > sudut[n - 1].tanggal) return null;
+    const j = sudut.findIndex((d) => d.tanggal > tgl);
+    const a = sudut[j - 1].tanggal, b = sudut[j].tanggal;
+    return j - 1 + selisihHari(a, tgl) / selisihHari(a, b);
+  };
+  const perHari = new Map();
+  for (const x of nyeri) if (typeof x.skala === 'number') perHari.set(x.tanggal, Math.max(perHari.get(x.tanggal) ?? -1, x.skala));
+  const titik = [...perHari].map(([tanggal, skala]) => ({ tanggal, skala, i: indeks(tanggal) }))
+    .filter((t) => t.i !== null).sort((a, b) => a.i - b.i);
+  const y = (v) => T + ((10 - v) * (H - T - B)) / 10;
+  const warna = (v) => (v >= 7 ? '#b91c1c' : v >= 4 ? '#b45309' : '#15803d');
+  const garis = titik.map((t, k) => `${k ? 'L' : 'M'} ${xi(t.i).toFixed(1)} ${y(t.skala).toFixed(1)}`).join(' ');
+  const grid = [0, 5, 10].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f2"/><text x="${L - 12}" y="${y(v) + 5}" text-anchor="end" font-size="15" fill="#6e7977">${v}</text>`).join('');
+  const xLabel = [...new Set([0, Math.floor((n - 1) / 2), n - 1])]
+    .map((i) => `<text x="${xi(i)}" y="${H - 12}" text-anchor="middle" font-size="15" fill="#6e7977">${fmtTgl(sudut[i].tanggal)}</text>`).join('');
+  const ambang = `<line x1="${L}" x2="${W - R}" y1="${y(7)}" y2="${y(7)}" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="5 5" opacity=".6"/>
+    <text x="${W - R}" y="${y(7) - 6}" text-anchor="end" font-size="15" font-weight="600" fill="#b91c1c">7 = perlu dihubungi</text>`;
+  const dots = titik.map((t) => `<circle cx="${xi(t.i).toFixed(1)}" cy="${y(t.skala).toFixed(1)}" r="7" fill="${warna(t.skala)}" stroke="#fff" stroke-width="2"><title>${fmtTgl(t.tanggal)}: nyeri ${t.skala}/10</title></circle>`).join('');
+  const label = titik.length
+    ? `Grafik nyeri ${titik.length} laporan: ${titik.map((t) => `${fmtTgl(t.tanggal)} ${t.skala}`).join(', ')}`
+    : 'Grafik nyeri: belum ada laporan nyeri di rentang ini';
+  return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto" role="img" aria-label="${esc(label)}">
+    ${grid}${ambang}
+    ${titik.length > 1 ? `<path d="${garis}" fill="none" stroke="#8A94A0" stroke-width="2.5" stroke-linejoin="round"/>` : ''}
+    ${dots}${xLabel}
+    ${titik.length ? '' : `<text x="${(L + W - R) / 2}" y="${H / 2}" text-anchor="middle" font-size="15" fill="#6e7977">Belum ada laporan nyeri di rentang ini</text>`}
+  </svg>`;
+}
+
 /**
  * Grafik garis sudut maksimal per sesi, dengan garis target putus-putus.
  * Titik meragukan (d.meragukan) digambar abu-abu bergaris, tidak ikut garis & skala,
@@ -67,7 +119,7 @@ export function grafikSudut(data, target) {
         <title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}° — tidak wajar, perlu dicek</title></g>`;
     }
     const akhir = i === iAkhir;
-    return `<circle cx="${cx}" cy="${cy}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${fmtTgl(d.tanggal)}: ${d.sudutMaks}°</title></circle>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${akhir ? 7 : 5.5}" fill="${akhir ? '#0f766e' : '#fff'}" stroke="#0f766e" stroke-width="2.5"><title>${esc(teksTitikSudut(d))}</title></circle>`;
   }).join('');
   const last = data[iAkhir];
   const badge = last

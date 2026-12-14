@@ -4,7 +4,7 @@
 // Kalau nanti ada backend, cukup ganti isi fungsi-fungsi di file ini.
 // ============================================================
 import {
-  PASIEN, PASIEN_APP_ID, PROGRAM_AWAL, LATIHAN,
+  PASIEN, PASIEN_APP_ID, PROGRAM_AWAL, LATIHAN, FISIOTERAPIS,
   RIWAYAT_SUDUT_HENDRA, KEPATUHAN_HENDRA, NYERI_HENDRA,
 } from './dummy.js';
 import { getState, update, hariIni } from '../lib/store.js';
@@ -65,7 +65,11 @@ export function simpanProgram(id, programBaru, pesan = '') {
   update((s) => {
     s.programSebelumnya[id] = lama;
     s.program[id] = programBaru;
-    if (perubahan.length || teksPesan) s.programBaru[id] = { waktu, tanggal: hariIni(), perubahan, pesan: teksPesan, dilihat: false };
+    if (perubahan.length || teksPesan) {
+      s.programBaru[id] = { waktu, tanggal: hariIni(), perubahan, pesan: teksPesan, dilihat: false };
+      const rec = { tanggal: hariIni(), waktu: fmtJam(), oleh: FISIOTERAPIS.nama, perubahan, pesan: teksPesan };
+      s.riwayatProgram = { ...(s.riwayatProgram || {}), [id]: [...(s.riwayatProgram?.[id] || []), rec] };
+    }
   });
   return { perubahan, waktu };
 }
@@ -141,9 +145,11 @@ export function getRiwayatSudut(id, latihan = 'heel_slide') {
   const list = latihan === 'heel_slide' ? RIWAYAT_SUDUT_HENDRA.map((x) => ({ ...x })) : [];
   for (const s of sesiPasien(id)) {
     if (typeof s.sudutMaks !== 'number' || (s.latihan ?? 'heel_slide') !== latihan) continue;
+    // Info sesi untuk tooltip grafik (C1): diambil dari sesi dengan sudut terbesar hari itu.
+    const info = { sudutMaks: s.sudutMaks, repetisi: s.repetisi, repTarget: s.repTarget, nyeriSesi: s.nyeri, dihentikan: !!s.dihentikan, dariApp: true };
     const ada = list.find((x) => x.tanggal === s.tanggal);
-    if (ada) ada.sudutMaks = Math.max(ada.sudutMaks, s.sudutMaks);
-    else list.push({ tanggal: s.tanggal, sudutMaks: s.sudutMaks });
+    if (!ada) list.push({ tanggal: s.tanggal, ...info });
+    else if (s.sudutMaks >= ada.sudutMaks) Object.assign(ada, info);
   }
   return tandaiMeragukan(list.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1)));
 }
@@ -248,6 +254,8 @@ function lengkapi(p) {
   }
   const heel = getProgram(p.id).find((x) => x.latihan === 'heel_slide');
   if (heel) out.target = heel.target;
+  if (p.tanggalOperasi) out.minggu = Math.floor(selisihHari(p.tanggalOperasi, hariIni()) / 7) + 1;
+  out.dataAlat = getDataAlat(p.id, out.latihanTerakhir);
   out.nyeriTinggi = getNyeriTinggi(p.id);
   out.nyeriBaru = adaNyeriBaru(p.id);
   const hasil = hitungStatus(out, hariIni());
@@ -258,6 +266,21 @@ function lengkapi(p) {
   }
   return { ...out, ...hasil };
 }
+
+/**
+ * Kapan data alat terakhir masuk (C5). Dari sesi app: tanggal + jam + sumber + kalibrasi.
+ * Pasien dummy: cuma tanggal latihan terakhir.
+ */
+export function getDataAlat(id, latihanTerakhir) {
+  const s = sesiPasien(id).at(-1);
+  if (s && s.tanggal >= (latihanTerakhir ?? '')) {
+    return { tanggal: s.tanggal, waktu: s.waktu ?? null, alat: s.alat ?? null, kalibrasi: typeof s.kalibrasi === 'boolean' ? s.kalibrasi : null };
+  }
+  return latihanTerakhir ? { tanggal: latihanTerakhir, waktu: null, alat: null, kalibrasi: null } : null;
+}
+
+/** Semua perubahan program yang disimpan dari dashboard, terbaru dulu (C6). */
+export const getRiwayatProgram = (id) => (getState().riwayatProgram?.[id] ?? []).slice().reverse();
 
 // ---------- tindak lanjut fisioterapis (B3/B4 review fisioterapis) ----------
 /** Riwayat tindak lanjut, terbaru dulu. */

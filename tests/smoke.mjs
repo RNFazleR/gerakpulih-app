@@ -378,6 +378,28 @@ console.log('review fisioterapis');
   off?.();
   store.resetDemo();
 
+  // C1/C3/C4/C5/C6: penyajian informasi di Detail
+  data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 38, repetisi: 27, repTarget: 30, nyeri: 4, waktu: '16.25', alat: 'Simulasi', kalibrasi: true });
+  h = data.getPasien('hendra');
+  cek('minggu dihitung dari tanggal operasi', h.minggu === 3 && h.tanggalOperasi === tambahHari(hari, -17), `${h.minggu} ${h.tanggalOperasi}`);
+  cek('data alat terakhir dari sesi app', h.dataAlat?.waktu === '16.25' && h.dataAlat.kalibrasi === true && h.dataAlat.alat === 'Simulasi', JSON.stringify(h.dataAlat));
+  const titikHariIni = data.getRiwayatSudut('hendra').at(-1);
+  cek('titik grafik membawa info sesi', titikHariIni.repetisi === 27 && titikHariIni.nyeriSesi === 4);
+  data.simpanProgram('hendra', data.getProgram('hendra').map((x) => (x.latihan === 'heel_slide' ? { ...x, target: 40 } : x)), 'Tahan 2 detik di puncak.');
+  el = div(); off = detail(el, { id: 'hendra' });
+  const tooltip = [...el.querySelectorAll('svg circle title')].map((t) => t.textContent);
+  cek('Detail: tooltip titik = sudut + repetisi + nyeri', tooltip.some((t) => t.includes('38° · 27/30 repetisi · nyeri 4/10')), tooltip.at(-1));
+  cek('Detail: "Titik terakhir" terlihat tanpa hover', el.textContent.includes('Titik terakhir:') && el.textContent.includes('27/30 repetisi'));
+  cek('Detail: grafik nyeri dengan ambang 7', !!el.querySelector('svg[aria-label^="Grafik nyeri"]') && el.textContent.includes('7 = perlu dihubungi'));
+  cek('Detail: tanggal operasi + minggu', /operasi \d+ \w+ \d{4}, minggu 3/.test(el.textContent));
+  cek('Detail: baris data alat + kalibrasi', el.textContent.includes('Data alat terakhir masuk') && el.textContent.includes('hari ini 16.25') && el.textContent.includes('kalibrasi berhasil'));
+  cek('Detail: riwayat perubahan program', el.textContent.includes('Riwayat perubahan program') && el.textContent.includes('Target heel slide naik dari 35° ke 40°') && el.textContent.includes('Tahan 2 detik di puncak.'));
+  off?.();
+  el = div(); off = detail(el, { id: 'budi' });
+  cek('Detail pasien dummy: data alat cuma tanggal, belum ada riwayat program', el.textContent.includes('Data alat terakhir masuk') && el.textContent.includes('Belum ada perubahan sejak program awal'));
+  off?.();
+  store.resetDemo();
+
   store.resetDemo();
   data.simpanSesi({ latihan: 'sit_to_stand', sudutMaks: 95 });
   cek('sudut sit-to-stand tidak masuk grafik heel slide', data.getRiwayatSudut('hendra').every((r) => r.sudutMaks !== 95));

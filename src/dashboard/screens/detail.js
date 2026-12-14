@@ -1,8 +1,8 @@
 // Detail Pasien (T20, T21): saran sistem, tren sudut 14 hari, kalender kepatuhan, log nyeri.
-import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, toast } from '../../components/dashboard.js';
+import { topbar, ikon, badgeStatus, badgeNyeri, grafikSudut, grafikNyeri, teksTitikSudut, toast } from '../../components/dashboard.js';
 import { esc, fmtTgl } from '../../lib/util.js';
 import { saranSistem, kapan, HASIL_TINDAK_LANJUT } from '../../logic/rules.js';
-import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat, getTindakLanjut, simpanTindakLanjut } from '../../data/pasienData.js';
+import { getPasien, getRiwayatSudut, getKepatuhan, getNyeriList, tandaiNyeriDilihat, getTindakLanjut, simpanTindakLanjut, getRiwayatProgram, teksPerubahan } from '../../data/pasienData.js';
 import { LATIHAN } from '../../data/dummy.js';
 import { subscribe, hariIni } from '../../lib/store.js';
 
@@ -44,9 +44,13 @@ export function detail(el, { id }) {
   function render() {
     const p = getPasien(id);
     if (!p) { location.replace('#/'); return; }
-    const riwayat = getRiwayatSudut(id).slice(-14);
+    const semuaNyeri = getNyeriList(id);
+    const nyeri = semuaNyeri.slice(0, 5);
+    // Nyeri tertinggi per hari ikut ke tooltip titik sudut (kalau sesi itu sendiri tidak membawa nyeri).
+    const nyeriHari = new Map();
+    for (const n of semuaNyeri) nyeriHari.set(n.tanggal, Math.max(nyeriHari.get(n.tanggal) ?? -1, n.skala));
+    const riwayat = getRiwayatSudut(id).slice(-14).map((d) => (nyeriHari.has(d.tanggal) ? { ...d, nyeri: nyeriHari.get(d.tanggal) } : d));
     const kepatuhan = getKepatuhan(id);
-    const nyeri = getNyeriList(id).slice(0, 5);
     const hariLatihan = kepatuhan.filter((k) => k.sesi > 0).length;
     const hariHenti = kepatuhan.filter((k) => k.dihentikan > 0).length;
 
@@ -75,6 +79,20 @@ export function detail(el, { id }) {
     const wajar = riwayat.filter((r) => !r.meragukan);
     const kenaikan = wajar.length ? wajar.at(-1).sudutMaks - wajar[0].sudutMaks : 0;
     const ragu = riwayat.filter((r) => r.meragukan);
+    const titikAkhir = wajar.at(-1);
+    const op = p.tanggalOperasi ? ` · operasi ${fmtTgl(p.tanggalOperasi)} ${p.tanggalOperasi.slice(0, 4)}, minggu ${p.minggu}` : ` · minggu ${p.minggu}`;
+    const da = p.dataAlat;
+    const kapanAlat = da ? `${kapan(da.tanggal, hariIni())}${da.waktu ? ` ${da.waktu}` : ''}` : '';
+    const barisAlat = da ? `<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-d-body-md text-on-surface-variant">${ikon('sensors', 'text-[18px]')}
+        <span>Data alat terakhir masuk <b class="text-on-surface font-medium">${esc(kapanAlat)}</b>${da.alat ? ` · ${esc(da.alat)}` : ''}</span>${da.kalibrasi === true
+          ? `<span class="inline-flex items-center gap-1 text-st-green font-medium">${ikon('check_circle', 'text-[16px]')}kalibrasi berhasil</span>`
+          : da.kalibrasi === false ? `<span class="inline-flex items-center gap-1 text-st-amber font-semibold">${ikon('warning', 'text-[16px]')}kalibrasi tidak tercatat, cek posisi alat</span>` : ''}</p>` : '';
+    const prog = getRiwayatProgram(id).slice(0, 5);
+    const logProgram = prog.map((r, i) => `<div class="py-3 px-2 ${i < prog.length - 1 ? 'border-b border-surface-container-high' : ''}">
+        <div class="text-d-body-md font-medium text-on-surface">${esc(fmtTgl(r.tanggal))} · ${esc(r.waktu)} · ${esc(r.oleh)}</div>
+        ${r.perubahan.length ? `<p class="text-d-body-md text-on-surface mt-0.5">${esc(teksPerubahan(r.perubahan))}</p>` : ''}
+        ${r.pesan ? `<p class="text-d-body-md text-on-surface-variant mt-0.5">Pesan: "${esc(r.pesan)}"</p>` : ''}</div>`).join('')
+      || '<p class="text-d-body-md text-on-surface-variant py-2">Belum ada perubahan sejak program awal.</p>';
     const catatanRagu = ragu.length
       ? `<p class="flex items-start gap-2 rounded-lg bg-surface-container-low px-4 py-3 text-d-body-md text-on-surface">${ikon('help', 'text-[20px] text-on-surface-variant mt-0.5')}
           <span><b>Perlu dicek:</b> ${ragu.map((r) => `${r.sudutMaks}° (${esc(fmtTgl(r.tanggal))})`).join(', ')} di luar rentang wajar atau loncat terlalu jauh dari sesi sebelumnya. Kemungkinan alat bergeser atau kalibrasi salah. Titik abu-abu ini tidak dipakai untuk status, saran, dan kenaikan total.</span></p>`
@@ -96,7 +114,8 @@ export function detail(el, { id }) {
           <div class="flex flex-col gap-1">
             <a href="#/" class="inline-flex items-center min-h-[44px] -my-3 text-primary-container text-d-label-md font-medium hover:underline w-fit">${ikon('chevron_left', 'text-[18px] mr-1')}Semua pasien</a>
             <div class="flex flex-wrap items-center gap-3 mt-1"><h1 class="text-d-headline-lg text-on-surface">${esc(p.nama)}</h1>${badgeStatus(p.status)}</div>
-            <p class="text-d-body-lg text-on-surface-variant">${esc(p.diagnosis || `Pasca ${p.operasi} ${p.sisi}`)} · minggu ${p.minggu} · ${p.usia} tahun</p>
+            <p class="text-d-body-lg text-on-surface-variant">${esc(p.diagnosis || `Pasca ${p.operasi} ${p.sisi}`)} ${esc(op)} · ${p.usia} tahun</p>
+            ${barisAlat}
           </div>
           <div class="flex items-center gap-3">
             <button type="button" data-act="hubungi" aria-expanded="${panelTerbuka}" class="h-[52px] px-5 rounded-[10px] bg-white border border-[#8A94A0] hover:bg-surface-container-low text-[#1E293B] text-d-label-lg font-medium inline-flex items-center gap-2">${ikon('call', 'text-[20px]')}Hubungi</button>
@@ -118,7 +137,13 @@ export function detail(el, { id }) {
             <div class="flex flex-wrap items-center justify-between gap-2 text-d-caption text-on-surface-variant">
               <span>* Diukur sensor gerak tiap sesi mandiri di rumah.</span>
               <span class="font-medium text-primary-container">Kenaikan total: ${kenaikan >= 0 ? '+' : ''}${kenaikan}°</span></div>
+            ${titikAkhir ? `<p class="text-d-body-md text-on-surface">Titik terakhir: ${esc(teksTitikSudut(titikAkhir))} <span class="text-on-surface-variant">(arahkan kursor ke titik lain untuk detailnya)</span></p>` : ''}
             ${catatanRagu}
+            <div class="mt-2 pt-4 border-t border-[#E5E7EB]">
+              <h3 class="text-d-title-md text-on-surface">Nyeri per hari (0–10)</h3>
+              <p class="text-d-caption text-on-surface-variant">Tanggal sejajar dengan grafik sudut di atas, jadi kenaikan nyeri setelah target naik bisa terlihat.</p>
+              ${grafikNyeri(riwayat, semuaNyeri)}
+            </div>
           </section>
           <div class="lg:col-span-5 flex flex-col gap-6">
             <section class="bg-white rounded-xl p-6">
@@ -141,6 +166,10 @@ export function detail(el, { id }) {
             <section class="bg-white rounded-xl p-6">
               <h2 class="text-d-headline-sm text-on-surface mb-2">Riwayat tindak lanjut</h2>
               <div class="flex flex-col">${logTindak}</div>
+            </section>
+            <section class="bg-white rounded-xl p-6">
+              <h2 class="text-d-headline-sm text-on-surface mb-2">Riwayat perubahan program</h2>
+              <div class="flex flex-col">${logProgram}</div>
             </section>
           </div>
         </div>

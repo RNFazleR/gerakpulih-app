@@ -8,6 +8,7 @@ import { PASIEN_APP_ID } from '../../data/dummy.js';
 import { hariIni } from '../../lib/store.js';
 import { pitaNyeri } from '../../logic/config.js';
 import { getSesi, totalRepetisi, hapusSesi } from '../sesiState.js';
+import { sensor, SUMBER } from '../../sensor/index.js';
 
 export function ringkasan(el) {
   const s = getSesi();
@@ -26,6 +27,8 @@ export function ringkasan(el) {
       setSelesai: setTercapai, setTotal: s.setTotal, repetisi: repTotal, repTarget,
       sudutMaks, target: s.target, nyeri: s.nyeri?.skala ?? null, nyeriWaktu: s.nyeri?.waktu ?? null,
       dihentikan: s.dihentikan,
+      // Untuk baris "Data alat terakhir" di dashboard (C5 review fisioterapis).
+      alat: SUMBER[sensor.kind]?.label ?? null, kalibrasi: !!sensor.getStatus().calibrated,
     });
   }
 
