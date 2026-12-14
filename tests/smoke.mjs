@@ -308,6 +308,23 @@ console.log('review fisioterapis');
   data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 37, dihentikan: true, nyeri: 5 });
   h = data.getPasien('hendra');
   cek('sesi dihentikan karena nyeri -> Perhatian', h.status === 'perhatian' && h.alasan === 'Sesi dihentikan karena nyeri hari ini', h.alasan);
+  // A6: sesi dihentikan tetap dihitung latihan, tapi ditandai di kalender kepatuhan
+  data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 30, dihentikan: true, nyeri: 6, tanggal: tambahHari(hari, -3) });
+  data.simpanSesi({ latihan: 'sit_to_stand', sudutMaks: 85, tanggal: tambahHari(hari, -3) });
+  data.simpanSesi({ latihan: 'heel_slide', sudutMaks: 34, dihentikan: true, nyeri: null, tanggal: tambahHari(hari, -2) });
+  const kp = data.getKepatuhan('hendra');
+  const kpHari = (n) => kp.find((k) => k.tanggal === tambahHari(hari, n));
+  cek('kepatuhan: hari ini 1 sesi, 1 dihentikan', kp.at(-1).tanggal === hari && kp.at(-1).sesi === 1 && kp.at(-1).dihentikan === 1, JSON.stringify(kp.at(-1)));
+  cek('kepatuhan: hari lalu pakai sesi dari app (2 sesi, 1 dihentikan)', kpHari(-3)?.sesi === 2 && kpHari(-3)?.dihentikan === 1, JSON.stringify(kpHari(-3)));
+  cek('kepatuhan: diakhiri tanpa laporan nyeri tidak dihitung dihentikan karena nyeri', kpHari(-2)?.dihentikan === 0);
+  el = div(); off = detail(el, { id: 'hendra' });
+  cek('Detail: kalender menandai hari dihentikan', !!el.querySelector('[aria-label$="2 sesi, 1 dihentikan karena nyeri"]') && !!el.querySelector('[aria-label$="1 sesi, dihentikan karena nyeri"]'));
+  cek('Detail: hitungan hari dihentikan + legenda', el.textContent.includes('2 hari ada sesi dihentikan karena nyeri') && el.textContent.includes('Dihentikan (nyeri)'));
+  off?.();
+  store.resetDemo();
+  el = div(); off = detail(el, { id: 'hendra' });
+  cek('Detail: tanpa sesi dihentikan, legenda tidak muncul', !el.textContent.includes('Dihentikan (nyeri)'));
+  off?.();
 
   store.resetDemo();
   data.simpanSesi({ latihan: 'sit_to_stand', sudutMaks: 95 });

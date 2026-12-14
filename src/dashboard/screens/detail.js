@@ -10,6 +10,7 @@ const SESI_IKON = {
   0: { ikon: 'close', cls: 'bg-surface-container-low text-outline', label: 'terlewat' },
   1: { ikon: 'check', cls: 'bg-primary-container text-on-primary', label: '1 sesi' },
   2: { ikon: 'done_all', cls: 'bg-primary text-on-primary', label: '2 sesi' },
+  henti: { ikon: 'pause', cls: 'bg-st-amber-bg text-st-amber ring-2 ring-st-amber', label: 'dihentikan karena nyeri' },
 };
 
 export function detail(el, { id }) {
@@ -20,13 +21,17 @@ export function detail(el, { id }) {
     const kepatuhan = getKepatuhan(id);
     const nyeri = getNyeriList(id).slice(0, 5);
     const hariLatihan = kepatuhan.filter((k) => k.sesi > 0).length;
+    const hariHenti = kepatuhan.filter((k) => k.dihentikan > 0).length;
 
     const minggu = [kepatuhan.slice(0, 7), kepatuhan.slice(7, 14)].filter((m) => m.length);
-    const kalender = minggu.map((m) => `<div class="flex items-center gap-2">
-      <span class="text-d-caption text-secondary w-24 shrink-0">${fmtTgl(m[0].tanggal)}–${fmtTgl(m.at(-1).tanggal)}</span>
+    const kalender = minggu.map((m) => `<div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2 lg:flex-col lg:items-stretch lg:gap-1 xl:flex-row xl:items-center xl:gap-2">
+      <span class="text-d-caption text-secondary shrink-0 sm:w-24 lg:w-auto xl:w-24">${fmtTgl(m[0].tanggal)}–${fmtTgl(m.at(-1).tanggal)}</span>
       <div class="flex items-center gap-2 flex-1 justify-between">${m.map((k) => {
-        const s = SESI_IKON[Math.min(2, k.sesi)];
-        return `<div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.cls}" title="${fmtTgl(k.tanggal)}: ${s.label}" aria-label="${fmtTgl(k.tanggal)}: ${s.label}">${ikon(s.ikon, 'text-[18px]')}</div>`;
+        const s = k.dihentikan ? SESI_IKON.henti : SESI_IKON[Math.min(2, k.sesi)];
+        const label = k.dihentikan
+          ? `${k.sesi} sesi, ${k.dihentikan === k.sesi ? (k.sesi > 1 ? 'semua ' : '') : `${k.dihentikan} `}dihentikan karena nyeri`
+          : s.label;
+        return `<div class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${s.cls}" title="${fmtTgl(k.tanggal)}: ${label}" aria-label="${fmtTgl(k.tanggal)}: ${label}">${ikon(s.ikon, 'text-[18px]')}</div>`;
       }).join('')}</div></div>`).join('');
 
     const logNyeri = nyeri.map((n, i) => `<div class="h-14 flex items-center justify-between px-2 ${i < nyeri.length - 1 ? 'border-b border-surface-container-high' : ''}">
@@ -86,11 +91,13 @@ export function detail(el, { id }) {
               <h2 class="text-d-headline-sm text-on-surface mb-4">Kepatuhan ${kepatuhan.length} hari</h2>
               <div class="flex flex-col gap-4">${kalender}</div>
               <div class="mt-4 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
-                <span class="text-d-title-md text-on-surface">${hariLatihan} dari ${kepatuhan.length} hari latihan</span>
-                <div class="flex items-center gap-4 text-d-caption text-secondary">
-                  <span class="inline-flex items-center gap-1">${ikon('check', 'text-[16px] text-primary-container')}1 sesi</span>
-                  <span class="inline-flex items-center gap-1">${ikon('done_all', 'text-[16px] text-primary')}2 sesi</span>
-                  <span class="inline-flex items-center gap-1">${ikon('close', 'text-[16px] text-outline')}Terlewat</span></div>
+                <span class="text-d-title-md text-on-surface">${hariLatihan} dari ${kepatuhan.length} hari latihan${hariHenti
+                  ? `<span class="block text-d-body-md font-semibold text-st-amber">${hariHenti} hari ada sesi dihentikan karena nyeri</span>` : ''}</span>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-d-caption text-secondary">
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap">${ikon('check', 'text-[16px] text-primary-container')}1 sesi</span>
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap">${ikon('done_all', 'text-[16px] text-primary')}2 sesi</span>
+                  <span class="inline-flex items-center gap-1 whitespace-nowrap">${ikon('close', 'text-[16px] text-outline')}Terlewat</span>
+                  ${hariHenti ? `<span class="inline-flex items-center gap-1 whitespace-nowrap">${ikon('pause', 'text-[16px] text-st-amber')}Dihentikan (nyeri)</span>` : ''}</div>
               </div>
             </section>
             <section class="bg-white rounded-xl p-6">

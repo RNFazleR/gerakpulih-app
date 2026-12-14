@@ -95,6 +95,8 @@ export function simpanNyeri(laporan) {
 }
 
 const sesiPasien = (id) => getState().sesi.filter((x) => x.pasien === id);
+/** Sesi yang berhenti di tengah dan ada laporan nyeri di sesi itu. */
+const berhentiKarenaNyeri = (s) => !!s.dihentikan && typeof s.nyeri === 'number';
 
 // ---------- riwayat sudut maksimal (per latihan) ----------
 function riwayatGenerate(p) {
@@ -154,16 +156,28 @@ function kepatuhanGenerate(p) {
   };
   const lama = pilih(hari.slice(0, 7), clamp(p.kepatuhanMinggu + 1, 0, 7));
   const baru = pilih(hari.slice(7), p.kepatuhanMinggu);
-  return hari.map((tanggal) => ({ tanggal, sesi: lama.has(tanggal) || baru.has(tanggal) ? 1 : 0 }));
+  return hari.map((tanggal) => ({ tanggal, sesi: lama.has(tanggal) || baru.has(tanggal) ? 1 : 0, dihentikan: 0 }));
 }
 
-/** 14 hari terakhir: {tanggal, sesi}. Kalau hari ini sudah latihan, jendelanya geser ke hari ini. */
+/**
+ * 14 hari terakhir: {tanggal, sesi, dihentikan}. dihentikan = jumlah sesi hari itu yang berhenti
+ * karena nyeri (tetap dihitung sesi, tapi ditandai beda di kalender).
+ * Hari yang punya sesi dari app pakai data app; hari lain pakai data dummy.
+ * Kalau hari ini sudah latihan, jendelanya geser ke hari ini.
+ */
 export function getKepatuhan(id) {
   if (id !== PASIEN_APP_ID) return kepatuhanGenerate(getPasienDasar(id));
   const mulai = RIWAYAT_SUDUT_HENDRA[0].tanggal;
-  const list = KEPATUHAN_HENDRA.map((ok, i) => ({ tanggal: tambahHari(mulai, i), sesi: ok ? 1 : 0 }));
-  const hariIniSesi = sesiPasien(id).filter((s) => s.tanggal === hariIni()).length;
-  if (hariIniSesi) list.push({ tanggal: hariIni(), sesi: hariIniSesi });
+  const dariApp = (tanggal) => {
+    const list = sesiPasien(id).filter((s) => s.tanggal === tanggal);
+    return list.length ? { tanggal, sesi: list.length, dihentikan: list.filter(berhentiKarenaNyeri).length } : null;
+  };
+  const list = KEPATUHAN_HENDRA.map((ok, i) => {
+    const tanggal = tambahHari(mulai, i);
+    return dariApp(tanggal) ?? { tanggal, sesi: ok ? 1 : 0, dihentikan: 0 };
+  });
+  const hariIniApp = dariApp(hariIni());
+  if (hariIniApp) list.push(hariIniApp);
   return list.slice(-14);
 }
 
@@ -206,7 +220,7 @@ export function tandaiNyeriDilihat(id) {
 
 /** Sesi yang dihentikan karena nyeri dalam beberapa hari terakhir (atau null). */
 function getSesiDihentikan(id) {
-  const s = sesiPasien(id).filter((x) => x.dihentikan && typeof x.nyeri === 'number' && masihBaru(x.tanggal)).at(-1);
+  const s = sesiPasien(id).filter((x) => berhentiKarenaNyeri(x) && masihBaru(x.tanggal)).at(-1);
   return s ? { tanggal: s.tanggal, nyeri: s.nyeri, namaLatihan: namaLatihan(s.latihan) } : null;
 }
 
