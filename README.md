@@ -67,10 +67,21 @@ Semua data demo (program, sesi, laporan nyeri) disimpan juga di Firestore projec
 2. App pasien: Beranda, Mulai latihan, Pasang Alat (kalibrasi 3 detik), Sesi Latihan. Sudut lutut bergerak sendiri dari sensor simulasi dan repetisi terhitung.
 3. Tombol bulat ikon `tune` di kiri bawah app pasien (di layar tanpa nav: tab kecil di tepi kiri) membuka Panel demo: pilih skenario "terlalu cepat", "kurang dalam", "nyeri", putus koneksi, atau geser sudut manual. Ada juga +1 repetisi dan selesaikan set biar cepat.
 4. Lapor nyeri (0 sampai 10), lalu Ringkasan. Hasil sesi langsung muncul di dashboard (Detail Pak Hendra).
-5. Dashboard: Daftar Pasien, Detail, Atur Program, ubah target, Simpan. Balik ke app pasien: Beranda menampilkan banner program baru dan target ikut berubah.
+5. Dashboard: Daftar Pasien, Detail, Atur Program, ubah target (boleh tambah pesan untuk pasien), Simpan. Balik ke app pasien: Beranda menampilkan banner program baru dan target ikut berubah.
+   Di Detail: klik hari di kalender atau titik grafik untuk rincian sesi, tombol Hubungi untuk mencatat tindak lanjut, dan kolom catatan fisioterapis.
 6. Mau ulang dari awal: tombol "Reset data demo" di halaman awal.
 
 Tambahkan `?demo=0` di URL app pasien untuk menyembunyikan panel Demo (misal waktu presentasi).
+
+## Dashboard fisioterapis
+
+Disusun ulang setelah review dari sudut pandang fisioterapis (`../review-fisioterapis-dashboard.md`, 14 Des 2026):
+
+- **Daftar Pasien:** urut dari yang paling perlu perhatian. Kolom status, alasan, sudut/target (heel slide), nyeri terakhir, kepatuhan minggu ini + tanggal latihan terakhir. Pill merah "Laporan baru" sampai Detail dibuka. Chip filter termasuk "sudah ditangani".
+- **Aturan status** (`src/logic/rules.js`, angka di `src/logic/config.js`): nyeri ≥7 dalam 3 hari atau 3 hari tidak latihan → Perlu dihubungi; nyeri naik, sesi dihentikan karena nyeri, data sudut tidak wajar (di luar 0–150° atau loncat >25°), atau sudut turun → Perhatian. Setelah fisioterapis mencatat "sudah dihubungi", status jadi "Sudah ditangani" sampai ada kejadian baru.
+- **Detail Pasien:** saran sistem (tanda bahaya disebut dulu), tanggal operasi + minggu, kapan data alat terakhir masuk + kalibrasi, grafik sudut per sesi (tooltip sudut/repetisi/nyeri, titik tidak wajar abu-abu), grafik nyeri per hari, kartu "Lurus terbaik (ekstensi)", kalender kepatuhan (sesi dihentikan ditandai amber), log nyeri, riwayat tindak lanjut, riwayat perubahan program, catatan fisioterapis. Klik hari/titik → rincian sesi (jam, set, repetisi, gerakan terlalu cepat/kurang dalam, nyeri, alat).
+- **Hubungi:** nomor telepon (nomor **contoh** 0812-0000-00xx), salin nomor, pilih hasil + catatan.
+- **Atur Program:** set, repetisi, target sudut (dengan keterangan artinya), pesan untuk pasien.
 
 ## Struktur folder
 
@@ -104,7 +115,10 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ## Yang masih dummy atau belum
 
-- Semua pasien, riwayat, kepatuhan, dan nyeri di dashboard dummy. Data pasien selain Pak Hendra digenerate.
+- Semua pasien, riwayat, kepatuhan, dan nyeri di dashboard dummy. Data pasien selain Pak Hendra digenerate. Nomor telepon dan tanggal operasi juga contoh.
+- Ambang status (nyeri ≥7 dalam 3 hari, sudut wajar 0–150°, loncatan 25°) dan warna ekstensi (hijau ≤2°, amber ≤5°) masih usulan, belum dicek ke dosen atau fisioterapis.
+- "Lurus terbaik" = sudut terkecil tiap sesi, relatif ke posisi kalibrasi (kaki lurus). Kalau pasien sudah tidak bisa lurus penuh saat kalibrasi, kekurangannya tidak terlihat. Data ekstensi dummy lama berupa angka contoh.
+- Atur Program belum bisa menambah/menghapus latihan atau mengatur frekuensi sesi. Belum ada ekspor/cetak laporan, laporan bengkak, atau kuesioner fungsi lutut.
 - Belum ada login. Data disinkronkan lewat satu dokumen Firestore yang terbuka (lihat "Sinkron HP <-> laptop"); semua pasien dan fisioterapis memakai data yang sama.
 - Cuma heel slide yang punya logika hitung. SLR dan sit-to-stand tampil di daftar tapi belum dihitung.
 - Target heel slide Pak Hendra 35° (riwayat 18° → 36°), sesuai masukan dosen 10 Des 2026: fase awal pasca operasi sekitar 30–40°. Alur demo fisioterapis menaikkan target jadi 40°. Pasien lain di dashboard masih pakai target lama (70–120°).
@@ -131,7 +145,8 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ## Sudah dites
 
-- `tests/smoke.mjs`: 77 cek lulus (termasuk sensor Bluetooth dengan klien BLE palsu, sinkron online dengan server palsu) (termasuk parser format firmware dan sensor USB dengan port palsu).
+- `tests/smoke.mjs`: 133 cek lulus (termasuk sensor Bluetooth dengan klien BLE palsu, sinkron online dengan server palsu, parser format firmware, sensor USB dengan port palsu, dan semua fitur dashboard dari review fisioterapis).
+- TestSprite (tes E2E di browser, 8 tes: daftar & filter, pencarian, Detail, validasi dan simpan Atur Program, Pasang Alat + repetisi, lapor nyeri 7, dampak nyeri 7 di dashboard): 8/8 lulus (14 Des 2026). Dijalankan ke build tanpa sinkron Firebase supaya data demo online tidak berubah: `npm run build:offline` lalu `npm run preview:offline` (port 4173).
 - Dengan alat asli (10 Des 2026, COM17): `t45` dan `t40` dibalas firmware, `k` memulai kalibrasi ulang, baris status terbaca. Alur lengkap di app lewat Web Serial belum dicoba karena pilihan port harus diklik sendiri di Chrome.
 - Di browser (Chrome, mode HP 375 px dan desktop): Pasang Alat dan kalibrasi, Sesi dengan hitungan otomatis dari simulasi, skenario terlalu cepat, istirahat antar set, lapor nyeri lalu lanjut, Ringkasan, Riwayat, Daftar Pasien, Detail, Atur Program, Program Tersimpan, banner program baru di Beranda, dan sinkron antar tab tanpa reload.
 - Setelah perbaikan UI/UX: Ringkasan setelah nyeri 7 (375 px), Atur Program di 768 px dan 1280 px (tidak geser ke samping, galat terbaca), fokus keyboard di tombol utama, panel demo (Tab berputar, Esc).
@@ -143,5 +158,5 @@ Pilih sumber lewat panel Demo di app pasien.
 
 ```
 npm install --no-save jsdom
-node tests/smoke.mjs .
+npm test
 ```
