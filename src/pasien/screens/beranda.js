@@ -40,7 +40,7 @@ export function beranda(el) {
     }).join('');
 
     el.innerHTML = `${headerTab('Beranda')}
-      <main class="w-full max-w-[600px] mx-auto px-margin pt-20 pb-28">
+      <main class="w-full max-w-[600px] mx-auto px-margin pt-header-tab pb-28">
         <section class="flex flex-col mb-4">
           <span class="text-label-md text-muted">${esc(fmtHariTgl(hariIni()))}</span>
           <h1 class="text-headline-lg text-on-surface mt-1 tracking-tight">Halo, ${esc(pasien.nama)}</h1>

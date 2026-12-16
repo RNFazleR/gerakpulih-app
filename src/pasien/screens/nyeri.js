@@ -60,7 +60,7 @@ export function nyeri(el) {
       return `<span class="px-3 py-1 rounded-full text-label-md ${cls}">${lv[0].toUpperCase()}${lv.slice(1)}</span>`;
     })();
     el.innerHTML = `${headerStack('Lapor nyeri', { kembali: s ? '#/sesi' : '#/beranda' })}
-      <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-5">
+      <main class="w-full max-w-[600px] mx-auto px-margin pt-header-stack pb-10 flex flex-col gap-5">
         <section class="flex flex-col gap-1"><h2 class="text-headline-lg text-on-surface leading-tight">Seberapa nyeri lututnya?</h2>
           <p class="text-body-md text-muted">${esc(konteks)}</p></section>
         <section class="flex flex-col gap-3">

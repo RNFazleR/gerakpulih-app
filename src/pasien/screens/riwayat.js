@@ -32,7 +32,7 @@ export function riwayat(el) {
       + (sisa > 0 ? `Hanya ${sisa}° lagi mencapai target ${target}°.` : `Target ${target}° sudah tercapai.`);
 
     el.innerHTML = `${headerTab('Riwayat')}
-      <main class="w-full max-w-[600px] mx-auto px-margin pt-20 pb-28 flex flex-col gap-5">
+      <main class="w-full max-w-[600px] mx-auto px-margin pt-header-tab pb-28 flex flex-col gap-5">
         <div><h1 class="text-headline-lg text-on-surface">Riwayat</h1><p class="text-body-lg text-muted">Sudut maksimal tiap hari · target ${target}°</p></div>
         <section class="bg-white rounded-xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-2"><span class="text-body-lg-bold text-on-surface">${data.length} Hari Terakhir</span>

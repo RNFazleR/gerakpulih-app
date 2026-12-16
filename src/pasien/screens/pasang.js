@@ -47,7 +47,7 @@ export function pasang(el) {
         `data-act="kalibrasi" ${!strapOk || kal === 'jalan' || !status.connected ? 'disabled' : ''}`);
 
     el.innerHTML = `${headerStack('Pasang Alat', { kembali: '#/beranda' })}
-      <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-5">
+      <main class="w-full max-w-[600px] mx-auto px-margin pt-header-stack pb-10 flex flex-col gap-5">
         <section class="bg-white rounded-xl p-4 shadow-sm flex flex-col items-center">
           <div class="w-full bg-surface-container-low rounded-lg p-2 flex items-center justify-center min-h-[140px]">${diagramKaki}</div>
           <div class="flex items-start gap-2 w-full px-1 mt-3">${ikon('info', 'text-primary-container text-[20px] shrink-0 mt-0.5')}<p class="text-body-lg leading-snug text-muted">${TEKS_POSISI}</p></div>

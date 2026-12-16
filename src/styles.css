@@ -26,5 +26,8 @@
 }
 .icon-fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
 .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+/* Jarak isi di bawah header fixed: tinggi header + status bar HP (APK edge-to-edge). */
+.pt-header-tab { padding-top: calc(5rem + env(safe-area-inset-top, 0px)); }
+.pt-header-stack { padding-top: calc(6rem + env(safe-area-inset-top, 0px)); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .no-scrollbar::-webkit-scrollbar { display: none; }

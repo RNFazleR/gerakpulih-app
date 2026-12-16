@@ -65,7 +65,7 @@ export function ringkasan(el) {
 
   if (nyeriTinggi) {
     el.innerHTML = `${headerStack('Ringkasan sesi')}
-    <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-6">
+    <main class="w-full max-w-[600px] mx-auto px-margin pt-header-stack pb-10 flex flex-col gap-6">
       ${kepala}
       <section class="rounded-xl bg-st-red-bg p-5 flex flex-col gap-3" role="status">
         <div class="flex items-center justify-between gap-3">
@@ -84,7 +84,7 @@ export function ringkasan(el) {
     </main>`;
   } else {
   el.innerHTML = `${headerStack('Ringkasan sesi')}
-    <main class="w-full max-w-[600px] mx-auto px-margin pt-24 pb-10 flex flex-col gap-6">
+    <main class="w-full max-w-[600px] mx-auto px-margin pt-header-stack pb-10 flex flex-col gap-6">
       ${kepala}
       <section class="flex flex-col items-center text-center">
         <span class="text-body-lg-bold text-[#1F2937]">Sudut maksimal</span>
