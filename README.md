@@ -8,6 +8,12 @@ Stack: Vite 6 + Tailwind 3 + JavaScript biasa (tanpa framework). Font Inter dan 
 
 Versi online: **https://rnfazler.github.io/gerakpulih-app/** (app pasien di `/pasien/`, dashboard di `/dashboard/`). Dipasang otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada push ke `main`, setelah tes lulus. Karena https, USB Serial dan Bluetooth dari Chrome juga jalan di sini. Datanya sama dengan app lain (Firestore yang sama).
 
+## Video demo dan dokumen proyek
+
+Google Drive kelompok: **https://drive.google.com/drive/folders/1jGAzrjN3efnysTtQjvnI-H8ZyIfzHXgw**
+
+Isinya: video UI app pasien, video dashboard fisioterapis, video `IMG_6715.MOV`, PDF Progress Checkpoint, dan ekspor desain Google Stitch.
+
 ## Cara jalanin
 
 Butuh Node.js 18 ke atas (untuk `npm test` perlu Node 22.15 ke atas karena jsdom). Semua perintah dijalankan dari folder `gerakpulih-app/`.
@@ -60,6 +66,12 @@ Semua data demo (program, sesi, laporan nyeri) disimpan juga di Firestore projec
 - Konfigurasi di `src/data/firebaseConfig.js`. Kosongkan `apiKey` untuk kembali ke mode offline (data cuma di perangkat itu).
 - Kode di `src/lib/cloud.js` (Firestore) dan `src/lib/store.js` (antrean kirim, coba ulang tiap 5 detik kalau offline). Perubahan dikirim lewat transaksi, jadi HP dan laptop yang menyimpan bersamaan tidak saling menimpa.
 - Aturan Firestore membuka dokumen demo itu untuk siapa saja (tanpa login). Cuma untuk data dummy, jangan isi data pasien asli.
+
+Isi database di Firebase Console (16 Des 2026). Field `json` berisi seluruh data demo dalam bentuk teks JSON, `diubah` adalah waktu server saat terakhir ada perubahan:
+
+![Firestore, tampilan panel: koleksi gerakpulih, dokumen demo](docs/screenshots/firestore-panel.jpg)
+
+![Firestore, Query builder: dokumen demo dengan kolom diubah dan json](docs/screenshots/firestore-query.jpg)
 
 ## Alur demo (tanpa alat)
 
