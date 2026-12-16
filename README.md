@@ -8,9 +8,9 @@ Stack: Vite 6 + Tailwind 3 + JavaScript biasa (tanpa framework). Font Inter dan 
 
 Versi online: **https://rnfazler.github.io/gerakpulih-app/** (app pasien di `/pasien/`, dashboard di `/dashboard/`). Dipasang otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada push ke `main`, setelah tes lulus. Karena https, USB Serial dan Bluetooth dari Chrome juga jalan di sini. Datanya sama dengan app lain (Firestore yang sama).
 
-## Video demo dan dokumen proyek
+## Dokumentasi
 
-Google Drive kelompok: **https://drive.google.com/drive/folders/1jGAzrjN3efnysTtQjvnI-H8ZyIfzHXgw**
+Dokumentasi proyek di Google Drive kelompok: **https://drive.google.com/drive/folders/1jGAzrjN3efnysTtQjvnI-H8ZyIfzHXgw**
 
 Isinya: video UI app pasien, video dashboard fisioterapis, video `IMG_6715.MOV`, PDF Progress Checkpoint, dan ekspor desain Google Stitch.
 
